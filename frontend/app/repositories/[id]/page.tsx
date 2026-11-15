@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -17,6 +17,7 @@ import {
   Code2,
   TestTube2,
   Zap,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   getRepository,
   createSnapshot,
+  deleteRepository,
   runAnalysis,
   type RepositoryDetail,
   type Snapshot,
@@ -54,12 +56,15 @@ function formatDate(iso: string): string {
 
 export default function RepositoryDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const repoId = params.id as string;
 
   const [repo, setRepo] = useState<RepositoryDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const loadRepo = useCallback(async () => {
     try {
@@ -89,6 +94,20 @@ export default function RepositoryDetailPage() {
       );
     } finally {
       setSnapshotLoading(false);
+    }
+  }
+
+  async function handleDelete() {
+    setDeleteLoading(true);
+    try {
+      await deleteRepository(repoId);
+      router.push("/repositories");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete repository"
+      );
+      setDeleteLoading(false);
+      setDeleteConfirm(false);
     }
   }
 
@@ -148,14 +167,45 @@ export default function RepositoryDetailPage() {
             </div>
           </div>
 
-          <Button onClick={handleSnapshot} disabled={snapshotLoading}>
-            {snapshotLoading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          <div className="flex gap-2">
+            <Button onClick={handleSnapshot} disabled={snapshotLoading}>
+              {snapshotLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Camera className="mr-2 h-4 w-4" />
+              )}
+              Create Snapshot
+            </Button>
+            {deleteConfirm ? (
+              <div className="flex gap-1">
+                <Button
+                  variant="destructive"
+                  onClick={handleDelete}
+                  disabled={deleteLoading}
+                >
+                  {deleteLoading && (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  )}
+                  Confirm Delete
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setDeleteConfirm(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
             ) : (
-              <Camera className="mr-2 h-4 w-4" />
+              <Button
+                variant="outline"
+                onClick={() => setDeleteConfirm(true)}
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete
+              </Button>
             )}
-            Create Snapshot
-          </Button>
+          </div>
         </div>
       </div>
 

@@ -11,6 +11,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     throw new Error(body.detail || `Request failed: ${res.status}`);
   }
 
+  if (res.status === 204) return undefined as T;
   return res.json();
 }
 
@@ -64,6 +65,12 @@ export async function listRepositories(): Promise<Repository[]> {
 
 export async function getRepository(id: string): Promise<RepositoryDetail> {
   return request<RepositoryDetail>(`/api/v1/repositories/${id}`);
+}
+
+export async function deleteRepository(id: string): Promise<void> {
+  return request<void>(`/api/v1/repositories/${id}`, {
+    method: "DELETE",
+  });
 }
 
 // ── Snapshot API ──────────────────────────────────────────────

@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Camera,
   AlertCircle,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,7 @@ import {
   listRepositories,
   createRepository,
   createSnapshot,
+  deleteRepository,
   type Repository,
 } from "@/lib/api";
 
@@ -42,6 +44,10 @@ export default function RepositoriesPage() {
 
   // Snapshot loading per repo
   const [snapshotLoading, setSnapshotLoading] = useState<string | null>(null);
+
+  // Delete state
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
 
   const loadRepos = useCallback(async () => {
     try {
@@ -98,6 +104,21 @@ export default function RepositoriesPage() {
       );
     } finally {
       setSnapshotLoading(null);
+    }
+  }
+
+  async function handleDelete(repoId: string) {
+    setDeleteLoading(repoId);
+    try {
+      await deleteRepository(repoId);
+      setDeleteConfirm(null);
+      await loadRepos();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete repository"
+      );
+    } finally {
+      setDeleteLoading(null);
     }
   }
 
@@ -272,6 +293,37 @@ export default function RepositoriesPage() {
                         View
                       </Button>
                     </Link>
+                    {deleteConfirm === repo.id ? (
+                      <div className="flex gap-1">
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => handleDelete(repo.id)}
+                          disabled={deleteLoading === repo.id}
+                        >
+                          {deleteLoading === repo.id ? (
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                          ) : null}
+                          Confirm
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setDeleteConfirm(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDeleteConfirm(repo.id)}
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </CardContent>
