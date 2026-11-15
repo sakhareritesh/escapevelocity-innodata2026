@@ -42,10 +42,14 @@ def run_analysis(body: AnalysisRequest):
         .eq("status", "completed")
         .execute()
     )
-    if existing.data:
+    if existing.data and not body.force:
         row = existing.data[0]
         result = row["result"]
         return _build_response(row["id"], body.snapshot_id, result)
+
+    if existing.data and body.force:
+        for old in existing.data:
+            db.table("code_analyses").delete().eq("id", old["id"]).execute()
 
     tmp_dir = tempfile.mkdtemp(prefix="ev_analysis_")
     try:

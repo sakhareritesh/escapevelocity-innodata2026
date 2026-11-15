@@ -24,6 +24,17 @@ _EXT_TO_LANGUAGE: dict[str, str] = {
     ".ts": "typescript",
     ".jsx": "javascript",
     ".tsx": "typescript",
+    ".html": "html",
+    ".htm": "html",
+    ".css": "css",
+    ".scss": "scss",
+    ".sass": "sass",
+    ".less": "less",
+    ".json": "json",
+    ".xml": "xml",
+    ".yaml": "yaml",
+    ".yml": "yaml",
+    ".md": "markdown",
     ".java": "java",
     ".go": "go",
     ".rs": "rust",
@@ -31,6 +42,8 @@ _EXT_TO_LANGUAGE: dict[str, str] = {
     ".php": "php",
     ".c": "c",
     ".cpp": "cpp",
+    ".cc": "cpp",
+    ".cxx": "cpp",
     ".h": "c",
     ".hpp": "cpp",
     ".cs": "csharp",
@@ -47,6 +60,12 @@ _EXT_TO_LANGUAGE: dict[str, str] = {
     ".ml": "ocaml",
     ".vue": "vue",
     ".svelte": "svelte",
+    ".sql": "sql",
+    ".sh": "shell",
+    ".bash": "shell",
+    ".zsh": "shell",
+    ".bat": "batch",
+    ".ps1": "powershell",
 }
 
 _SKIP_DIRS = {
@@ -355,6 +374,81 @@ def create_snapshot(repo_id: str, commit_sha: str | None) -> dict:
 
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def list_commits(repo_id: str, limit: int = 20) -> list[dict]:
+    """Fetch recent commits for a repository using git log."""
+    db = get_db()
+
+    repo = db.table("repositories").select("*").eq("id", repo_id).single().execute()
+    if not repo.data:
+        raise ValueError(f"Repository {repo_id} not found")
+
+    repo_data = repo.data
+    log_format = "%H%n%h%n%s%n%an%n%aI"
+    separator = "---COMMIT_SEP---"
+
+    result = _run_git([
+        "log",
+        f"--max-count={limit}",
+        f"--format={log_format}{separator}",
+        f"--remotes=origin/{repo_data['default_branch']}",
+        repo_data["default_branch"],
+    ])
+
+    if result.returncode != 0:
+        tmp_dir = tempfile.mkdtemp(prefix="ev_commits_")
+        try:
+            clone_result = _run_git([
+                "clone", "--bare", "--depth", str(limit),
+                "--branch", repo_data["default_branch"],
+                repo_data["url"], os.path.join(tmp_dir, "repo.git"),
+            ])
+            if clone_result.returncode != 0:
+                raise RuntimeError(f"Git clone failed: {clone_result.stderr.strip()}")
+
+            result = _run_git([
+                "log",
+                f"--max-count={limit}",
+                f"--format={log_format}{separator}",
+            ], cwd=os.path.join(tmp_dir, "repo.git"))
+
+            if result.returncode != 0:
+                raise RuntimeError(f"Git log failed: {result.stderr.strip()}")
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    existing_shas = set()
+    snaps = (
+        db.table("repo_snapshots")
+        .select("commit_sha")
+        .eq("repository_id", repo_id)
+        .execute()
+    )
+    for s in snaps.data or []:
+        existing_shas.add(s["commit_sha"])
+
+    commits = []
+    raw_commits = result.stdout.strip().split(separator)
+    for block in raw_commits:
+        lines = block.strip().splitlines()
+        if len(lines) < 5:
+            continue
+        sha_full = lines[0].strip()
+        sha_short = lines[1].strip()
+        message = lines[2].strip()
+        author = lines[3].strip()
+        date = lines[4].strip()
+        commits.append({
+            "sha": sha_full,
+            "sha_short": sha_short,
+            "message": message,
+            "author": author,
+            "date": date,
+            "has_snapshot": sha_full in existing_shas,
+        })
+
+    return commits
 
 
 def get_snapshot(snapshot_id: str) -> dict:

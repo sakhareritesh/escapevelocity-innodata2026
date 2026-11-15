@@ -21,6 +21,13 @@ from app.analysis.parser import parse_repository
 _EXT_TO_LANG = {
     ".py": "python", ".js": "javascript", ".jsx": "javascript",
     ".ts": "typescript", ".tsx": "typescript",
+    ".php": "php", ".rb": "ruby", ".go": "go", ".java": "java",
+    ".rs": "rust", ".c": "c", ".h": "c", ".cpp": "cpp", ".cc": "cpp",
+    ".cxx": "cpp", ".hpp": "cpp", ".cs": "csharp",
+    ".html": "html", ".htm": "html", ".css": "css",
+    ".scss": "scss", ".less": "less", ".json": "json",
+    ".xml": "xml", ".yaml": "yaml", ".yml": "yaml",
+    ".sql": "sql", ".sh": "shell", ".md": "markdown",
 }
 
 _SKIP_DIRS = {

@@ -73,6 +73,26 @@ export async function deleteRepository(id: string): Promise<void> {
   });
 }
 
+// ── Commits API ──────────────────────────────────────────────
+
+export interface Commit {
+  sha: string;
+  sha_short: string;
+  message: string;
+  author: string;
+  date: string;
+  has_snapshot: boolean;
+}
+
+export async function listCommits(
+  repoId: string,
+  limit: number = 20
+): Promise<Commit[]> {
+  return request<Commit[]>(
+    `/api/v1/repositories/${repoId}/commits?limit=${limit}`
+  );
+}
+
 // ── Snapshot API ──────────────────────────────────────────────
 
 export async function createSnapshot(
@@ -133,10 +153,13 @@ export interface Analysis {
   analysis_time_seconds: number;
 }
 
-export async function runAnalysis(snapshotId: string): Promise<Analysis> {
+export async function runAnalysis(
+  snapshotId: string,
+  force: boolean = false
+): Promise<Analysis> {
   return request<Analysis>("/api/v1/analyses", {
     method: "POST",
-    body: JSON.stringify({ snapshot_id: snapshotId }),
+    body: JSON.stringify({ snapshot_id: snapshotId, force }),
   });
 }
 

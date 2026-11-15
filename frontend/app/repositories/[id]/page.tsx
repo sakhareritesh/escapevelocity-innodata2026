@@ -15,12 +15,17 @@ import {
   Clock,
   Microscope,
   Network,
-  Code2,
   TestTube2,
   Zap,
   Trash2,
   X,
   CheckCircle2,
+  GitBranch,
+  History,
+  ChevronDown,
+  ChevronUp,
+  User,
+  FolderArchive,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,14 +36,17 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import {
   getRepository,
   createSnapshot,
   deleteRepository,
   runAnalysis,
+  listCommits,
   type RepositoryDetail,
   type Snapshot,
   type Analysis,
+  type Commit,
 } from "@/lib/api";
 
 function formatBytes(bytes: number): string {
@@ -57,6 +65,14 @@ function formatDate(iso: string): string {
   });
 }
 
+function formatCommitDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 export default function RepositoryDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -69,13 +85,22 @@ export default function RepositoryDetailPage() {
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
+  const [commits, setCommits] = useState<Commit[]>([]);
+  const [commitsLoading, setCommitsLoading] = useState(false);
+  const [showCommits, setShowCommits] = useState(false);
+  const [selectedCommit, setSelectedCommit] = useState<string | null>(null);
+  const [manualSha, setManualSha] = useState("");
+
   const [toast, setToast] = useState<{
     message: string;
     type: "error" | "warning" | "success";
   } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function showToast(message: string, type: "error" | "warning" | "success" = "error") {
+  function showToast(
+    message: string,
+    type: "error" | "warning" | "success" = "error"
+  ) {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast({ message, type });
     const duration = type === "error" ? 8000 : 4000;
@@ -83,7 +108,11 @@ export default function RepositoryDetailPage() {
   }
 
   function classifyError(message: string): "error" | "warning" {
-    const warningPatterns = ["already exists", "already registered", "duplicate"];
+    const warningPatterns = [
+      "already exists",
+      "already registered",
+      "duplicate",
+    ];
     return warningPatterns.some((p) => message.toLowerCase().includes(p))
       ? "warning"
       : "error";
@@ -96,7 +125,9 @@ export default function RepositoryDetailPage() {
       setRepo(data);
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Failed to load repository");
+      setLoadError(
+        err instanceof Error ? err.message : "Failed to load repository"
+      );
     } finally {
       setLoading(false);
     }
@@ -106,14 +137,42 @@ export default function RepositoryDetailPage() {
     loadRepo();
   }, [loadRepo]);
 
-  async function handleSnapshot() {
+  async function handleLoadCommits() {
+    if (commits.length > 0) {
+      setShowCommits(!showCommits);
+      return;
+    }
+    setCommitsLoading(true);
+    setShowCommits(true);
+    try {
+      const data = await listCommits(repoId);
+      setCommits(data);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to load commits",
+        "error"
+      );
+    } finally {
+      setCommitsLoading(false);
+    }
+  }
+
+  async function handleSnapshot(commitSha?: string) {
     setSnapshotLoading(true);
     try {
-      await createSnapshot(repoId);
+      const sha = commitSha || selectedCommit || manualSha.trim() || undefined;
+      await createSnapshot(repoId, sha);
       showToast("Snapshot created successfully", "success");
+      setSelectedCommit(null);
+      setManualSha("");
+      if (commits.length > 0) {
+        const refreshed = await listCommits(repoId);
+        setCommits(refreshed);
+      }
       await loadRepo();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to create snapshot";
+      const msg =
+        err instanceof Error ? err.message : "Failed to create snapshot";
       showToast(msg, classifyError(msg));
     } finally {
       setSnapshotLoading(false);
@@ -126,7 +185,8 @@ export default function RepositoryDetailPage() {
       await deleteRepository(repoId);
       router.push("/repositories");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to delete repository";
+      const msg =
+        err instanceof Error ? err.message : "Failed to delete repository";
       showToast(msg, "error");
       setDeleteLoading(false);
       setDeleteConfirm(false);
@@ -218,14 +278,6 @@ export default function RepositoryDetailPage() {
           </div>
 
           <div className="flex gap-2">
-            <Button onClick={handleSnapshot} disabled={snapshotLoading}>
-              {snapshotLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Camera className="mr-2 h-4 w-4" />
-              )}
-              Create Snapshot
-            </Button>
             {deleteConfirm ? (
               <div className="flex gap-1">
                 <Button
@@ -259,13 +311,189 @@ export default function RepositoryDetailPage() {
         </div>
       </div>
 
+      {/* Create Snapshot Section */}
+      <Card className="mb-6">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Camera className="h-5 w-5" />
+                Create Snapshot
+              </CardTitle>
+              <CardDescription>
+                Snapshot the entire repository at a specific commit. Defaults to
+                the latest commit (HEAD) on <code>{repo.default_branch}</code>.
+              </CardDescription>
+            </div>
+            <Button
+              onClick={() => handleSnapshot()}
+              disabled={snapshotLoading}
+            >
+              {snapshotLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Camera className="mr-2 h-4 w-4" />
+              )}
+              {selectedCommit
+                ? `Snapshot ${selectedCommit.slice(0, 8)}`
+                : "Snapshot HEAD"}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            {/* Manual SHA input */}
+            <div className="flex gap-2 items-center">
+              <div className="flex-1">
+                <Input
+                  placeholder="Enter a specific commit SHA (optional)"
+                  value={manualSha}
+                  onChange={(e) => {
+                    setManualSha(e.target.value);
+                    setSelectedCommit(null);
+                  }}
+                  className="font-mono text-sm"
+                />
+              </div>
+              {manualSha.trim() && (
+                <Button
+                  size="sm"
+                  onClick={() => handleSnapshot(manualSha.trim())}
+                  disabled={snapshotLoading}
+                >
+                  {snapshotLoading ? (
+                    <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                  ) : (
+                    <Camera className="mr-2 h-3 w-3" />
+                  )}
+                  Snapshot This Commit
+                </Button>
+              )}
+            </div>
+
+            {/* Commit History Toggle */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLoadCommits}
+              className="w-full"
+            >
+              {commitsLoading ? (
+                <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+              ) : (
+                <History className="mr-2 h-3 w-3" />
+              )}
+              {showCommits ? "Hide" : "Browse"} Commit History
+              {showCommits ? (
+                <ChevronUp className="ml-2 h-3 w-3" />
+              ) : (
+                <ChevronDown className="ml-2 h-3 w-3" />
+              )}
+            </Button>
+
+            {/* Commit List */}
+            {showCommits && (
+              <div className="rounded-md border max-h-80 overflow-y-auto">
+                {commitsLoading ? (
+                  <div className="p-4 text-center">
+                    <Loader2 className="h-5 w-5 animate-spin mx-auto text-muted-foreground" />
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Fetching commits from remote...
+                    </p>
+                  </div>
+                ) : commits.length === 0 ? (
+                  <div className="p-4 text-center text-sm text-muted-foreground">
+                    No commits found
+                  </div>
+                ) : (
+                  <div className="divide-y">
+                    {commits.map((commit, idx) => (
+                      <div
+                        key={commit.sha}
+                        className={`flex items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50 cursor-pointer transition-colors ${
+                          selectedCommit === commit.sha
+                            ? "bg-primary/5 border-l-2 border-l-primary"
+                            : ""
+                        }`}
+                        onClick={() => {
+                          setSelectedCommit(
+                            selectedCommit === commit.sha ? null : commit.sha
+                          );
+                          setManualSha("");
+                        }}
+                      >
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {idx === 0 && (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] px-1 py-0"
+                            >
+                              HEAD
+                            </Badge>
+                          )}
+                          <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded">
+                            {commit.sha_short}
+                          </code>
+                        </div>
+                        <span className="truncate flex-1 text-sm">
+                          {commit.message}
+                        </span>
+                        <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0">
+                          <User className="h-3 w-3" />
+                          {commit.author}
+                        </span>
+                        <span className="text-xs text-muted-foreground shrink-0">
+                          {formatCommitDate(commit.date)}
+                        </span>
+                        {commit.has_snapshot && (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] px-1.5 py-0 shrink-0"
+                          >
+                            snapshotted
+                          </Badge>
+                        )}
+                        {selectedCommit === commit.sha && (
+                          <Button
+                            size="sm"
+                            className="shrink-0 h-6 text-xs"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSnapshot(commit.sha);
+                            }}
+                            disabled={
+                              snapshotLoading || commit.has_snapshot
+                            }
+                          >
+                            <Camera className="mr-1 h-3 w-3" />
+                            Snapshot
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Snapshots */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Snapshots</CardTitle>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <FolderArchive className="h-5 w-5" />
+            Snapshots
+            {repo.snapshots.length > 0 && (
+              <Badge variant="secondary" className="ml-1">
+                {repo.snapshots.length}
+              </Badge>
+            )}
+          </CardTitle>
           <CardDescription>
-            Each snapshot is an archived copy of the repo at a specific commit,
-            ready for analysis and task generation.
+            Each snapshot is a full archive of every file in the repository at
+            that commit. Click Analyze to run the Cartographer pipeline.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -273,7 +501,7 @@ export default function RepositoryDetailPage() {
             <div className="text-center py-8">
               <Camera className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
               <p className="text-muted-foreground">
-                No snapshots yet. Create one to start generating tasks.
+                No snapshots yet. Create one above to start generating tasks.
               </p>
             </div>
           ) : (
@@ -294,13 +522,15 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
-  async function handleAnalyze() {
+  async function handleAnalyze(force: boolean = false) {
     setAnalyzing(true);
     setAnalyzeError(null);
     try {
-      const result = await runAnalysis(snapshot.id);
+      const result = await runAnalysis(snapshot.id, force);
       setAnalysis(result);
+      setExpanded(true);
     } catch (err) {
       setAnalyzeError(
         err instanceof Error ? err.message : "Analysis failed"
@@ -310,62 +540,124 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
     }
   }
 
+  const languages = meta.languages || {};
+  const langEntries = Object.entries(languages).sort((a, b) => b[1] - a[1]);
+
   return (
     <div className="rounded-md border">
-      <div className="flex items-center justify-between p-4">
-        <div className="flex-1">
-          <div className="flex items-center gap-3 mb-1">
-            <code className="text-sm font-mono font-medium bg-muted px-2 py-0.5 rounded">
-              {snapshot.commit_sha.slice(0, 8)}
-            </code>
-            {meta.commit_message && (
-              <span className="text-sm text-muted-foreground truncate max-w-md">
-                {meta.commit_message}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-4 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <Clock className="h-3 w-3" />
-              {formatDate(snapshot.created_at)}
-            </span>
-            {meta.file_count != null && (
-              <span className="flex items-center gap-1">
-                <FileCode className="h-3 w-3" />
-                {meta.file_count} files
-              </span>
-            )}
-            {meta.archive_size_bytes != null && (
-              <span className="flex items-center gap-1">
-                <HardDrive className="h-3 w-3" />
-                {formatBytes(meta.archive_size_bytes)}
-              </span>
-            )}
-            <span className="flex items-center gap-1">
-              <GitCommit className="h-3 w-3" />
-              {snapshot.branch}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex gap-2 ml-4">
-          {!analysis && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleAnalyze}
-              disabled={analyzing}
-            >
-              {analyzing ? (
-                <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-              ) : (
-                <Microscope className="mr-2 h-3 w-3" />
+      {/* Snapshot Header */}
+      <div className="p-4">
+        <div className="flex items-start justify-between">
+          <div className="flex-1">
+            {/* Commit info line */}
+            <div className="flex items-center gap-2 mb-2">
+              <GitCommit className="h-4 w-4 text-muted-foreground" />
+              <code className="text-sm font-mono font-medium bg-muted px-2 py-0.5 rounded">
+                {snapshot.commit_sha.slice(0, 8)}
+              </code>
+              {meta.commit_message && (
+                <span className="text-sm font-medium truncate max-w-md">
+                  {meta.commit_message}
+                </span>
               )}
-              {analyzing ? "Analyzing..." : "Analyze"}
-            </Button>
-          )}
-          {analysis && <Badge variant="success">Analyzed</Badge>}
-          <Badge variant="success">Ready</Badge>
+              <Badge variant="outline" className="text-[10px] shrink-0">
+                commit message
+              </Badge>
+            </div>
+
+            {/* Metadata row */}
+            <div className="flex items-center gap-4 text-xs text-muted-foreground mb-2">
+              <span className="flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                {formatDate(snapshot.created_at)}
+              </span>
+              {meta.file_count != null && (
+                <span className="flex items-center gap-1">
+                  <FileCode className="h-3 w-3" />
+                  {meta.file_count} files (all files in repo at this commit)
+                </span>
+              )}
+              {meta.archive_size_bytes != null && (
+                <span className="flex items-center gap-1">
+                  <HardDrive className="h-3 w-3" />
+                  {formatBytes(meta.archive_size_bytes)}
+                </span>
+              )}
+              <span className="flex items-center gap-1">
+                <GitBranch className="h-3 w-3" />
+                {snapshot.branch}
+              </span>
+            </div>
+
+            {/* Language badges for this snapshot */}
+            {langEntries.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {langEntries.slice(0, 6).map(([lang, pct]) => (
+                  <Badge
+                    key={lang}
+                    variant="secondary"
+                    className="text-[10px] px-1.5 py-0"
+                  >
+                    {lang} {Math.round(pct * 100)}%
+                  </Badge>
+                ))}
+                {langEntries.length > 6 && (
+                  <span className="text-[10px] text-muted-foreground">
+                    +{langEntries.length - 6} more
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex gap-2 ml-4 shrink-0">
+            {!analysis ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleAnalyze(false)}
+                disabled={analyzing}
+              >
+                {analyzing ? (
+                  <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                ) : (
+                  <Microscope className="mr-2 h-3 w-3" />
+                )}
+                {analyzing ? "Analyzing..." : "Analyze"}
+              </Button>
+            ) : (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {expanded ? (
+                    <ChevronUp className="mr-1 h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="mr-1 h-3 w-3" />
+                  )}
+                  {expanded ? "Hide" : "Show"} Results
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleAnalyze(true)}
+                  disabled={analyzing}
+                >
+                  {analyzing ? (
+                    <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                  ) : (
+                    <Microscope className="mr-2 h-3 w-3" />
+                  )}
+                  Re-Analyze
+                </Button>
+                <Badge variant="success">Analyzed</Badge>
+              </>
+            )}
+            <Badge variant="success">Ready</Badge>
+          </div>
         </div>
       </div>
 
@@ -375,7 +667,7 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
         </div>
       )}
 
-      {analysis && <AnalysisResults analysis={analysis} />}
+      {analysis && expanded && <AnalysisResults analysis={analysis} />}
     </div>
   );
 }
@@ -391,8 +683,31 @@ function AnalysisResults({ analysis }: { analysis: Analysis }) {
         </span>
       </h4>
 
+      {/* Language Breakdown */}
+      {Object.keys(analysis.language_breakdown).length > 0 && (
+        <div className="mb-4">
+          <h5 className="text-xs font-semibold text-muted-foreground mb-2">
+            Language Breakdown (Parseable Files)
+          </h5>
+          <div className="flex gap-1.5 flex-wrap">
+            {Object.entries(analysis.language_breakdown)
+              .sort((a, b) => b[1] - a[1])
+              .map(([lang, pct]) => (
+                <Badge key={lang} variant="secondary">
+                  {lang} {Math.round(pct * 100)}%
+                </Badge>
+              ))}
+          </div>
+        </div>
+      )}
+
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+        <StatCard
+          icon={<FileCode className="h-4 w-4" />}
+          label="Total Files"
+          value={analysis.total_files}
+        />
         <StatCard
           icon={<FileCode className="h-4 w-4" />}
           label="Modules Parsed"

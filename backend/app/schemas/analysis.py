@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 class AnalysisRequest(BaseModel):
     snapshot_id: str
+    force: bool = False
 
 
 class ExtensionPointResponse(BaseModel):

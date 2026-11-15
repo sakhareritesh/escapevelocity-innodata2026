@@ -72,6 +72,17 @@ def get_snapshot(snapshot_id: str):
         raise HTTPException(status_code=404, detail=str(exc))
 
 
+@router.get("/repositories/{repo_id}/commits")
+def list_commits(repo_id: str, limit: int = 20):
+    """List recent commits for a repository from its remote."""
+    try:
+        return repo_service.list_commits(repo_id, limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
 @router.delete("/repositories/{repo_id}", status_code=204)
 def delete_repository(repo_id: str):
     """Delete a repository and all its snapshots."""
