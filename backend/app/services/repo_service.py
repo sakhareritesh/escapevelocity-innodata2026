@@ -201,8 +201,8 @@ def create_repository(url: str, name: str | None, branch: str) -> dict:
         "languages": {},
     }
 
-    db.table("repositories").insert(row).execute()
-    return {**row, "snapshot_count": 0}
+    inserted = db.table("repositories").insert(row).execute()
+    return {**inserted.data[0], "snapshot_count": 0}
 
 
 def list_repositories() -> list[dict]:
@@ -350,8 +350,8 @@ def create_snapshot(repo_id: str, commit_sha: str | None) -> dict:
             },
         }
 
-        db.table("repo_snapshots").insert(row).execute()
-        return row
+        inserted = db.table("repo_snapshots").insert(row).execute()
+        return inserted.data[0]
 
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
