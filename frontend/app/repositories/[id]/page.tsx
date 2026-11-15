@@ -12,6 +12,11 @@ import {
   FileCode,
   AlertCircle,
   Clock,
+  Microscope,
+  Network,
+  Code2,
+  TestTube2,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,8 +30,10 @@ import { Badge } from "@/components/ui/badge";
 import {
   getRepository,
   createSnapshot,
+  runAnalysis,
   type RepositoryDetail,
   type Snapshot,
+  type Analysis,
 } from "@/lib/api";
 
 function formatBytes(bytes: number): string {
@@ -184,47 +191,224 @@ export default function RepositoryDetailPage() {
 
 function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
   const meta = snapshot.metadata;
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+
+  async function handleAnalyze() {
+    setAnalyzing(true);
+    setAnalyzeError(null);
+    try {
+      const result = await runAnalysis(snapshot.id);
+      setAnalysis(result);
+    } catch (err) {
+      setAnalyzeError(
+        err instanceof Error ? err.message : "Analysis failed"
+      );
+    } finally {
+      setAnalyzing(false);
+    }
+  }
 
   return (
-    <div className="flex items-center justify-between p-4 rounded-md border">
-      <div className="flex-1">
-        <div className="flex items-center gap-3 mb-1">
-          <code className="text-sm font-mono font-medium bg-muted px-2 py-0.5 rounded">
-            {snapshot.commit_sha.slice(0, 8)}
-          </code>
-          {meta.commit_message && (
-            <span className="text-sm text-muted-foreground truncate max-w-md">
-              {meta.commit_message}
+    <div className="rounded-md border">
+      <div className="flex items-center justify-between p-4">
+        <div className="flex-1">
+          <div className="flex items-center gap-3 mb-1">
+            <code className="text-sm font-mono font-medium bg-muted px-2 py-0.5 rounded">
+              {snapshot.commit_sha.slice(0, 8)}
+            </code>
+            {meta.commit_message && (
+              <span className="text-sm text-muted-foreground truncate max-w-md">
+                {meta.commit_message}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Clock className="h-3 w-3" />
+              {formatDate(snapshot.created_at)}
             </span>
-          )}
+            {meta.file_count != null && (
+              <span className="flex items-center gap-1">
+                <FileCode className="h-3 w-3" />
+                {meta.file_count} files
+              </span>
+            )}
+            {meta.archive_size_bytes != null && (
+              <span className="flex items-center gap-1">
+                <HardDrive className="h-3 w-3" />
+                {formatBytes(meta.archive_size_bytes)}
+              </span>
+            )}
+            <span className="flex items-center gap-1">
+              <GitCommit className="h-3 w-3" />
+              {snapshot.branch}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Clock className="h-3 w-3" />
-            {formatDate(snapshot.created_at)}
-          </span>
-          {meta.file_count != null && (
-            <span className="flex items-center gap-1">
-              <FileCode className="h-3 w-3" />
-              {meta.file_count} files
-            </span>
+
+        <div className="flex gap-2 ml-4">
+          {!analysis && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleAnalyze}
+              disabled={analyzing}
+            >
+              {analyzing ? (
+                <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+              ) : (
+                <Microscope className="mr-2 h-3 w-3" />
+              )}
+              {analyzing ? "Analyzing..." : "Analyze"}
+            </Button>
           )}
-          {meta.archive_size_bytes != null && (
-            <span className="flex items-center gap-1">
-              <HardDrive className="h-3 w-3" />
-              {formatBytes(meta.archive_size_bytes)}
-            </span>
-          )}
-          <span className="flex items-center gap-1">
-            <GitCommit className="h-3 w-3" />
-            {snapshot.branch}
-          </span>
+          {analysis && <Badge variant="success">Analyzed</Badge>}
+          <Badge variant="success">Ready</Badge>
         </div>
       </div>
 
-      <div className="flex gap-2 ml-4">
-        <Badge variant="success">Ready</Badge>
+      {analyzeError && (
+        <div className="px-4 pb-3">
+          <p className="text-sm text-destructive">{analyzeError}</p>
+        </div>
+      )}
+
+      {analysis && <AnalysisResults analysis={analysis} />}
+    </div>
+  );
+}
+
+function AnalysisResults({ analysis }: { analysis: Analysis }) {
+  return (
+    <div className="border-t px-4 py-4 bg-muted/30">
+      <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+        <Microscope className="h-4 w-4" />
+        Cartographer Analysis
+        <span className="text-xs text-muted-foreground font-normal">
+          ({analysis.analysis_time_seconds.toFixed(2)}s)
+        </span>
+      </h4>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+        <StatCard
+          icon={<FileCode className="h-4 w-4" />}
+          label="Modules Parsed"
+          value={analysis.module_count}
+        />
+        <StatCard
+          icon={<Network className="h-4 w-4" />}
+          label="Call Graph Edges"
+          value={analysis.call_graph_edges.toLocaleString()}
+        />
+        <StatCard
+          icon={<Zap className="h-4 w-4" />}
+          label="Extension Points"
+          value={analysis.extension_point_count}
+        />
+        <StatCard
+          icon={<TestTube2 className="h-4 w-4" />}
+          label="Tests Found"
+          value={analysis.test_infra.test_count}
+        />
       </div>
+
+      {/* Conventions */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+        <div className="rounded-md border bg-background p-3">
+          <h5 className="text-xs font-semibold text-muted-foreground mb-2">
+            Convention Fingerprint
+          </h5>
+          <div className="grid grid-cols-2 gap-1 text-xs">
+            <span className="text-muted-foreground">Naming:</span>
+            <span>{analysis.conventions.naming}</span>
+            <span className="text-muted-foreground">Imports:</span>
+            <span>{analysis.conventions.import_style}</span>
+            <span className="text-muted-foreground">Strings:</span>
+            <span>{analysis.conventions.string_style}</span>
+            <span className="text-muted-foreground">Indent:</span>
+            <span>{analysis.conventions.indent}</span>
+            <span className="text-muted-foreground">Test Framework:</span>
+            <span>{analysis.conventions.test_framework}</span>
+            <span className="text-muted-foreground">Type Annotations:</span>
+            <span>{analysis.conventions.type_annotations ? "Yes" : "No"}</span>
+          </div>
+        </div>
+
+        <div className="rounded-md border bg-background p-3">
+          <h5 className="text-xs font-semibold text-muted-foreground mb-2">
+            Complexity Summary
+          </h5>
+          <div className="grid grid-cols-2 gap-1 text-xs">
+            <span className="text-muted-foreground">Avg Cyclomatic:</span>
+            <span>{analysis.complexity_summary.avg_cyclomatic}</span>
+            <span className="text-muted-foreground">Max Cyclomatic:</span>
+            <span>{analysis.complexity_summary.max_cyclomatic}</span>
+            <span className="text-muted-foreground">Files Analyzed:</span>
+            <span>{analysis.complexity_summary.files_analyzed}</span>
+            <span className="text-muted-foreground">Total LOC:</span>
+            <span>{analysis.total_loc.toLocaleString()}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Top Extension Points */}
+      <div className="rounded-md border bg-background p-3">
+        <h5 className="text-xs font-semibold text-muted-foreground mb-2">
+          Top Extension Points (Task Candidates)
+        </h5>
+        <div className="space-y-1">
+          {analysis.extension_points.slice(0, 10).map((ep, i) => (
+            <div
+              key={`${ep.file}-${ep.name}-${i}`}
+              className="flex items-center gap-2 text-xs py-1"
+            >
+              <span className="text-muted-foreground w-5 text-right">
+                {i + 1}.
+              </span>
+              <Badge
+                variant="outline"
+                className="text-[10px] px-1.5 py-0 min-w-[100px] justify-center"
+              >
+                {ep.type.replace(/_/g, " ")}
+              </Badge>
+              <code className="font-mono font-medium">{ep.name}</code>
+              <span className="text-muted-foreground truncate flex-1">
+                {ep.file}
+              </span>
+              <span className="text-muted-foreground">{ep.loc} LOC</span>
+              <Badge
+                variant={ep.score > 0.7 ? "success" : "secondary"}
+                className="text-[10px] px-1.5 py-0"
+              >
+                {ep.score.toFixed(3)}
+              </Badge>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string | number;
+}) {
+  return (
+    <div className="rounded-md border bg-background p-3">
+      <div className="flex items-center gap-2 text-muted-foreground mb-1">
+        {icon}
+        <span className="text-xs">{label}</span>
+      </div>
+      <span className="text-lg font-bold">{value}</span>
     </div>
   );
 }

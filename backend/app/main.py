@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import repositories
+from app.api import analysis, repositories
 from app.config import settings
 
 
@@ -40,6 +40,7 @@ app.add_middleware(
 # ── Routers ───────────────────────────────────────────────────────
 
 app.include_router(repositories.router, prefix="/api/v1", tags=["repositories"])
+app.include_router(analysis.router, prefix="/api/v1", tags=["analysis"])
 
 
 # ── Health check ──────────────────────────────────────────────────

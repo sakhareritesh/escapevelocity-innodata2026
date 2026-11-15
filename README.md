@@ -91,7 +91,13 @@ escapevelocity/
 │   │   ├── schemas/             # Pydantic models
 │   │   ├── services/            # Business logic
 │   │   │   └── repo_service.py  # Git clone, snapshot, upload
-│   │   ├── analysis/            # Code analysis engine (Phase 3)
+│   │   ├── analysis/            # Code analysis engine
+│   │   │   ├── cartographer.py  # Stage 1 orchestrator
+│   │   │   ├── parser.py        # tree-sitter AST parsing
+│   │   │   ├── graphs.py        # Dependency + call graph (NetworkX)
+│   │   │   ├── extension_points.py # Extension point detection + scoring
+│   │   │   ├── conventions.py   # Convention fingerprinting
+│   │   │   └── complexity.py    # Cyclomatic/cognitive complexity
 │   │   ├── agents/              # LLM orchestration (Phase 4)
 │   │   ├── pipeline/            # Pipeline orchestrator (Phase 4)
 │   │   ├── sandbox/             # Docker execution (Phase 5)
@@ -177,8 +183,11 @@ npm run dev
 | POST | `/api/v1/repositories` | Register a repository |
 | GET | `/api/v1/repositories` | List all repositories |
 | GET | `/api/v1/repositories/{id}` | Repository detail with snapshots |
+| DELETE | `/api/v1/repositories/{id}` | Delete a repository |
 | POST | `/api/v1/repositories/{id}/snapshots` | Create snapshot at commit |
 | GET | `/api/v1/snapshots/{id}` | Get snapshot details |
+| POST | `/api/v1/analyses` | Run Cartographer analysis on a snapshot |
+| GET | `/api/v1/analyses/{id}` | Get analysis results |
 
 ## What Makes This Stand Out
 

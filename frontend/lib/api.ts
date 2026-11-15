@@ -78,6 +78,65 @@ export async function createSnapshot(
   });
 }
 
+// ── Analysis API ─────────────────────────────────────────────
+
+export interface ExtensionPoint {
+  file: string;
+  name: string;
+  kind: string;
+  type: string;
+  score: number;
+  cyclomatic_complexity: number;
+  has_tests: boolean;
+  loc: number;
+}
+
+export interface Analysis {
+  id: string;
+  snapshot_id: string;
+  status: string;
+  language_breakdown: Record<string, number>;
+  total_files: number;
+  total_loc: number;
+  module_count: number;
+  dependency_edges: number;
+  call_graph_edges: number;
+  extension_point_count: number;
+  extension_points: ExtensionPoint[];
+  conventions: {
+    naming: string;
+    import_style: string;
+    string_style: string;
+    docstring_style: string;
+    test_framework: string;
+    indent: string;
+    type_annotations: boolean;
+  };
+  test_infra: {
+    framework: string;
+    test_dir: string | null;
+    test_file_count: number;
+    test_count: number;
+  };
+  complexity_summary: {
+    avg_cyclomatic: number;
+    max_cyclomatic: number;
+    files_analyzed: number;
+  };
+  analysis_time_seconds: number;
+}
+
+export async function runAnalysis(snapshotId: string): Promise<Analysis> {
+  return request<Analysis>("/api/v1/analyses", {
+    method: "POST",
+    body: JSON.stringify({ snapshot_id: snapshotId }),
+  });
+}
+
+export async function getAnalysis(analysisId: string): Promise<Analysis> {
+  return request<Analysis>(`/api/v1/analyses/${analysisId}`);
+}
+
 // ── Health ────────────────────────────────────────────────────
 
 export async function healthCheck(): Promise<{
