@@ -70,3 +70,12 @@ def get_snapshot(snapshot_id: str):
         return repo_service.get_snapshot(snapshot_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.delete("/repositories/{repo_id}", status_code=204)
+def delete_repository(repo_id: str):
+    """Delete a repository and all its snapshots."""
+    try:
+        repo_service.delete_repository(repo_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))

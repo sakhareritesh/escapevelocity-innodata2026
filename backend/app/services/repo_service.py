@@ -119,12 +119,58 @@ def _run_git(args: list[str], **kwargs) -> subprocess.CompletedProcess:
 # ── Public API ────────────────────────────────────────────────────
 
 
+def ensure_storage_buckets() -> None:
+    """Create storage buckets if they don't exist. Safe to call repeatedly."""
+    db = get_db()
+    existing = {b.name for b in db.storage.list_buckets()}
+    for bucket in ("snapshots", "artifacts"):
+        if bucket not in existing:
+            db.storage.create_bucket(bucket, options={"public": True})
+
+
+def delete_repository(repo_id: str) -> None:
+    """Delete a repository and all its snapshots (cascade)."""
+    db = get_db()
+
+    repo = db.table("repositories").select("id").eq("id", repo_id).single().execute()
+    if not repo.data:
+        raise ValueError(f"Repository {repo_id} not found")
+
+    snapshots = (
+        db.table("repo_snapshots")
+        .select("snapshot_path")
+        .eq("repository_id", repo_id)
+        .execute()
+    )
+    for snap in snapshots.data or []:
+        if snap.get("snapshot_path"):
+            try:
+                db.storage.from_("snapshots").remove([snap["snapshot_path"]])
+            except Exception:
+                pass
+
+    db.table("repositories").delete().eq("id", repo_id).execute()
+
+
 def create_repository(url: str, name: str | None, branch: str) -> dict:
     """Validate a repo URL and register it in the database."""
     db = get_db()
 
     if not name:
         name = _repo_name_from_url(url)
+
+    # Prevent duplicate URLs
+    existing = (
+        db.table("repositories")
+        .select("id, name")
+        .eq("url", url)
+        .execute()
+    )
+    if existing.data:
+        raise ValueError(
+            f"Repository '{existing.data[0]['name']}' with this URL is already registered "
+            f"(id: {existing.data[0]['id']})"
+        )
 
     result = _run_git(["ls-remote", "--heads", url])
     if result.returncode != 0:
@@ -335,6 +381,6 @@ def download_snapshot(snapshot_id: str, extract_to: str) -> str:
         f.write(archive_bytes)
 
     with tarfile.open(archive_path, "r:gz") as tar:
-        tar.extractall(extract_to)
+        tar.extractall(extract_to, filter="data")
 
     return os.path.join(extract_to, "repo")

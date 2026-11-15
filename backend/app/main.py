@@ -9,10 +9,15 @@ from app.config import settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: warm up the Supabase client so the first request isn't slow.
+    # Startup: warm up Supabase client and ensure storage buckets exist.
     from app.db import get_db
+    from app.services.repo_service import ensure_storage_buckets
 
     get_db()
+    try:
+        ensure_storage_buckets()
+    except Exception:
+        pass  # non-fatal — buckets may already exist
     yield
     # Shutdown: nothing to tear down for now.
 
@@ -26,7 +31,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.FRONTEND_URL, "http://localhost:3000"],
+    allow_origins=[settings.FRONTEND_URL, "http://localhost:3000", "http://localhost:3001"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
