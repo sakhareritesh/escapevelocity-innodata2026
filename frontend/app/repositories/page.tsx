@@ -65,6 +65,14 @@ export default function RepositoriesPage() {
     toastTimer.current = setTimeout(() => setToast(null), duration);
   }
 
+  function extractRepoName(url: string): string {
+    const trimmed = url.trim().replace(/\/+$/, "").replace(/\.git$/, "");
+    const parts = trimmed.split("/");
+    return parts[parts.length - 1] || "";
+  }
+
+  const detectedName = extractRepoName(repoUrl);
+
   function classifyError(message: string): Toast["type"] {
     const warningPatterns = ["already exists", "already registered", "duplicate"];
     if (warningPatterns.some((p) => message.toLowerCase().includes(p))) {
@@ -191,7 +199,7 @@ export default function RepositoriesPage() {
                     Display Name
                   </label>
                   <Input
-                    placeholder="Auto-detected from URL"
+                    placeholder={detectedName || "Auto-detected from URL"}
                     value={repoName}
                     onChange={(e) => setRepoName(e.target.value)}
                   />
