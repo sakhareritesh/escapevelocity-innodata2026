@@ -1,0 +1,50 @@
+version: "3.9"
+
+services:
+  # FastAPI backend
+  api:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    env_file: .env
+    depends_on:
+      redis:
+        condition: service_started
+    volumes:
+      - ./backend/app:/code/app   # hot reload in dev
+      - /var/run/docker.sock:/var/run/docker.sock  # for sandbox execution (Phase 5)
+    restart: unless-stopped
+
+  # ARQ background worker
+  worker:
+    build: ./backend
+    command: python -m arq app.workers.WorkerSettings
+    env_file: .env
+    depends_on:
+      redis:
+        condition: service_started
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+  # Redis — task queue broker + cache
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+  # Next.js frontend
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    env_file: .env
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  redis_data:
