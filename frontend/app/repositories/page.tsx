@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   GitFork,
@@ -9,7 +9,9 @@ import {
   ExternalLink,
   Camera,
   AlertCircle,
+  AlertTriangle,
   Trash2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,10 +31,15 @@ import {
   type Repository,
 } from "@/lib/api";
 
+interface Toast {
+  message: string;
+  type: "error" | "warning" | "success";
+}
+
 export default function RepositoriesPage() {
   const [repos, setRepos] = useState<Repository[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
 
   // Form state
   const [showForm, setShowForm] = useState(false);
@@ -49,14 +56,32 @@ export default function RepositoriesPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
 
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function showToast(message: string, type: Toast["type"] = "error") {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ message, type });
+    const duration = type === "error" ? 8000 : 4000;
+    toastTimer.current = setTimeout(() => setToast(null), duration);
+  }
+
+  function classifyError(message: string): Toast["type"] {
+    const warningPatterns = ["already exists", "already registered", "duplicate"];
+    if (warningPatterns.some((p) => message.toLowerCase().includes(p))) {
+      return "warning";
+    }
+    return "error";
+  }
+
   const loadRepos = useCallback(async () => {
     try {
       setLoading(true);
       const data = await listRepositories();
       setRepos(data);
-      setError(null);
+      setToast(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load repositories");
+      const msg = err instanceof Error ? err.message : "Failed to load repositories";
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -97,11 +122,11 @@ export default function RepositoriesPage() {
     setSnapshotLoading(repoId);
     try {
       await createSnapshot(repoId);
+      showToast("Snapshot created successfully", "success");
       await loadRepos();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to create snapshot"
-      );
+      const msg = err instanceof Error ? err.message : "Failed to create snapshot";
+      showToast(msg, classifyError(msg));
     } finally {
       setSnapshotLoading(null);
     }
@@ -112,11 +137,11 @@ export default function RepositoriesPage() {
     try {
       await deleteRepository(repoId);
       setDeleteConfirm(null);
+      showToast("Repository deleted", "success");
       await loadRepos();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to delete repository"
-      );
+      const msg = err instanceof Error ? err.message : "Failed to delete repository";
+      showToast(msg, "error");
     } finally {
       setDeleteLoading(null);
     }
@@ -210,11 +235,31 @@ export default function RepositoriesPage() {
         </Card>
       )}
 
-      {/* Error */}
-      {error && (
-        <div className="mb-6 p-4 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
-          <AlertCircle className="h-4 w-4 flex-shrink-0" />
-          {error}
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className={`mb-6 p-4 rounded-md text-sm flex items-center gap-2 ${
+            toast.type === "error"
+              ? "bg-destructive/10 text-destructive"
+              : toast.type === "warning"
+              ? "bg-amber-50 text-amber-700 border border-amber-200"
+              : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+          }`}
+        >
+          {toast.type === "error" ? (
+            <AlertCircle className="h-4 w-4 flex-shrink-0" />
+          ) : toast.type === "warning" ? (
+            <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+          ) : (
+            <Camera className="h-4 w-4 flex-shrink-0" />
+          )}
+          <span className="flex-1">{toast.message}</span>
+          <button
+            onClick={() => setToast(null)}
+            className="ml-2 opacity-60 hover:opacity-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
