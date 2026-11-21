@@ -161,10 +161,135 @@ npm install
 npm run dev
 ```
 
-### 5. Open
+### 5. Install CLI
+
+```bash
+cd cli
+pip install -e .
+```
+
+### 6. Open
 
 - Dashboard: http://localhost:3000
 - API Docs: http://localhost:8000/docs
+
+---
+
+## CLI Usage
+
+EscapeVelocity ships with a command-line tool (`ev`) that works on any local project — no server needed.
+
+### Installation
+
+```bash
+cd cli
+pip install -e .
+```
+
+After installation, the `ev` command is available globally. You can also run it without installing:
+
+```bash
+python -m escapevelocity.cli <command> [options]
+```
+
+### Commands
+
+#### `ev analyze` — Analyze a Codebase
+
+Runs the full Cartographer pipeline: AST parsing, dependency/call graphs, complexity analysis, convention fingerprinting, and extension point detection across 12 languages.
+
+```bash
+# Analyze the current directory
+ev analyze .
+
+# Or without installing
+python -m escapevelocity.cli analyze .
+
+# Analyze a specific project
+ev analyze /path/to/project
+
+# Output raw JSON
+ev analyze . --json
+
+# Show top 20 extension points
+ev analyze . --top 20
+
+# Include all git commits
+ev analyze . --commits 0
+
+# Push results to web dashboard
+ev analyze . --push
+```
+
+**Options:**
+
+| Flag | Short | Default | Description |
+|------|-------|---------|-------------|
+| `--json` | `-j` | `false` | Output raw JSON instead of formatted display |
+| `--top` | `-t` | `15` | Number of top extension points to show |
+| `--commits` | `-c` | `10` | Number of recent commits to show (0 = all) |
+| `--name` | `-n` | dir name | Custom project name |
+| `--push` | `-p` | `false` | Push results to the web dashboard |
+
+#### `ev generate` — Generate Coding Tasks (LLM Pipeline)
+
+Runs the full six-agent pipeline: Cartographer → Architect → MMR → Specifier → Quality Scorer. Requires an Anthropic API key.
+
+```bash
+# Generate 5 tasks from the current directory
+ev generate .
+
+# Or without installing
+python -m escapevelocity.cli generate .
+
+# Generate 3 tasks with a specific model
+ev generate . --tasks 3 --model claude-sonnet-5-5
+
+# Pass API key directly
+ev generate . --api-key sk-ant-...
+
+# Save output to a JSON file
+ev generate . --tasks 3 --output tasks.json
+
+# Adjust diversity (0 = max diversity, 1 = max relevance)
+ev generate . --lambda 0.4
+```
+
+**Options:**
+
+| Flag | Short | Default | Description |
+|------|-------|---------|-------------|
+| `--tasks` | `-t` | `5` | Number of coding tasks to generate |
+| `--model` | `-m` | `claude-sonnet-5-5` | Claude model to use |
+| `--api-key` | `-k` | env/`.env` | Anthropic API key |
+| `--lambda` | `-l` | `0.6` | MMR diversity weight |
+| `--output` | `-o` | none | Save task packages to a JSON file |
+| `--json` | `-j` | `false` | Output raw JSON instead of formatted display |
+
+**API key resolution order:** `--api-key` flag → `ANTHROPIC_API_KEY` env var → `.env` file in project directory.
+
+#### `ev version`
+
+```bash
+ev --version
+```
+
+### Example Workflow
+
+```bash
+# 1. Navigate to any project
+cd my-project
+
+# 2. Analyze the codebase (free, no API key needed)
+ev analyze .
+
+# 3. Generate validated coding tasks (requires Anthropic API key)
+export ANTHROPIC_API_KEY=sk-ant-...
+ev generate . --tasks 3 --output task_packages.json
+
+# 4. View the generated task packages
+cat task_packages.json
+```
 
 ## Key Algorithms
 
