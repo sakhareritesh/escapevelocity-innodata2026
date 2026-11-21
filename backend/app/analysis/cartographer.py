@@ -27,7 +27,26 @@ _EXT_TO_LANG = {
     ".html": "html", ".htm": "html", ".css": "css",
     ".scss": "scss", ".less": "less", ".json": "json",
     ".xml": "xml", ".yaml": "yaml", ".yml": "yaml",
-    ".sql": "sql", ".sh": "shell", ".md": "markdown",
+    ".sql": "sql", ".sh": "shell", ".bash": "shell", ".zsh": "shell",
+    ".md": "markdown", ".rst": "markdown",
+    ".pl": "perl", ".pm": "perl",
+    ".swift": "swift", ".kt": "kotlin", ".kts": "kotlin",
+    ".scala": "scala", ".lua": "lua", ".r": "r", ".R": "r",
+    ".dart": "dart", ".ex": "elixir", ".exs": "elixir",
+    ".hs": "haskell", ".ml": "ocaml",
+}
+
+_FILENAME_TO_LANG = {
+    "Makefile": "makefile", "makefile": "makefile", "GNUmakefile": "makefile",
+    "CMakeLists.txt": "cmake",
+    "Dockerfile": "dockerfile",
+    "Vagrantfile": "ruby",
+    "Rakefile": "ruby",
+    "Gemfile": "ruby",
+}
+
+_NON_CODE_LANGS = {
+    "markdown", "json", "xml", "yaml", "css", "scss", "less", "html",
 }
 
 _SKIP_DIRS = {
@@ -46,19 +65,33 @@ def _count_total_files(repo_dir: str) -> int:
 
 
 def _detect_languages(repo_dir: str) -> dict[str, float]:
+    """Detect language breakdown by LOC (lines of code), excluding non-code files.
+
+    Matches GitHub Linguist behaviour: only programming/scripting languages
+    count toward the percentage. Data/doc files (markdown, JSON, YAML, CSS,
+    HTML, XML) are excluded from the breakdown.
+    """
     from collections import Counter
-    counts: Counter[str] = Counter()
+    loc_counts: Counter[str] = Counter()
     for root, dirs, files in os.walk(repo_dir):
         dirs[:] = [d for d in dirs if d not in _SKIP_DIRS]
         for f in files:
-            ext = os.path.splitext(f)[1].lower()
-            lang = _EXT_TO_LANG.get(ext)
-            if lang:
-                counts[lang] += 1
-    total = sum(counts.values())
+            lang = _FILENAME_TO_LANG.get(f)
+            if not lang:
+                ext = os.path.splitext(f)[1].lower()
+                lang = _EXT_TO_LANG.get(ext)
+            if not lang or lang in _NON_CODE_LANGS:
+                continue
+            fpath = os.path.join(root, f)
+            try:
+                with open(fpath, "rb") as fh:
+                    loc_counts[lang] += sum(1 for _ in fh)
+            except OSError:
+                pass
+    total = sum(loc_counts.values())
     if total == 0:
         return {}
-    return {lang: round(c / total, 3) for lang, c in counts.most_common()}
+    return {lang: round(c / total, 3) for lang, c in loc_counts.most_common()}
 
 
 def _build_test_infra(repo_dir: str, modules: list[Module]) -> TestInfraInfo:

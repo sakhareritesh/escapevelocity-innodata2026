@@ -61,6 +61,11 @@ class ExtensionType(str, Enum):
     EVENT_HANDLER = "event_handler"
     UTILITY_FUNCTION = "utility_function"
     CONFIGURATION = "configuration"
+    LIBRARY_API = "library_api"
+    DATA_STRUCTURE = "data_structure"
+    ALGORITHM = "algorithm"
+    CLI_COMMAND = "cli_command"
+    TEST_ENTRY = "test_entry"
 
 
 @dataclass

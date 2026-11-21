@@ -3,6 +3,9 @@
 Identifies code locations where new features can be naturally inserted,
 using graph-based metrics (coupling, cohesion, betweenness centrality)
 and code quality signals (testability, complexity budget).
+
+Language-aware: handles web frameworks, systems/C libraries, CLI tools,
+and general application code with appropriate classification.
 """
 
 from __future__ import annotations
@@ -41,8 +44,95 @@ _EVENT_INDICATORS = {
     "signal", "event", "hook", "callback",
 }
 
+_STRUCT_INDICATORS = {
+    "_s", "_t", "struct", "node", "list", "tree", "queue", "stack",
+    "map", "set", "buffer", "pool", "arena", "vec", "array",
+    "table", "entry", "record", "header", "context", "state",
+}
 
-def _classify_extension_type(node: ASTNode) -> ExtensionType:
+_ALGO_INDICATORS = {
+    "sort", "search", "find", "merge", "split", "parse", "traverse",
+    "compute", "calculate", "solve", "transform", "convert", "encode",
+    "decode", "compress", "decompress", "hash", "encrypt", "decrypt",
+    "serialize", "deserialize", "validate", "optimize",
+}
+
+_LIFECYCLE_INDICATORS = {
+    "init", "create", "new", "open", "alloc", "malloc",
+    "destroy", "free", "close", "cleanup", "dispose", "release",
+    "reset", "clear", "flush",
+}
+
+_CLI_INDICATORS = {
+    "command", "cmd", "subcmd", "subcommand", "cli", "arg", "flag",
+    "parse_args", "run_command",
+}
+
+_TEST_INDICATORS = {
+    "test_", "_test", "spec_", "_spec", "bench_", "_bench",
+    "assert", "expect", "should",
+}
+
+_SYSTEMS_LANGUAGES = {"c", "cpp", "rust", "go"}
+
+_HEADER_EXTENSIONS = {".h", ".hpp"}
+
+
+def _name_has_indicator(name_lower: str, indicators: set[str]) -> bool:
+    """Check if a name contains an indicator as a word component, not a substring.
+
+    Splits the name by ``_`` and checks if any resulting part matches an
+    indicator token.  This prevents false positives such as
+    ``"on_" in "compute_extension_score"`` matching because the substring
+    ``on_`` appears inside the word "extension".
+    """
+    parts = name_lower.split("_")
+    for ind in indicators:
+        token = ind.strip("_")
+        if token in parts:
+            return True
+    return False
+
+
+def _is_header_file(file_path: str) -> bool:
+    import os
+    return os.path.splitext(file_path)[1].lower() in _HEADER_EXTENSIONS
+
+
+def _detect_codebase_type(modules: list[Module]) -> str:
+    """Detect the dominant paradigm: web, systems, cli, or general."""
+    lang_counts: dict[str, int] = defaultdict(int)
+    has_routes = False
+    has_cli = False
+
+    for mod in modules:
+        lang_counts[mod.language] += 1
+        for node in mod.all_nodes:
+            if node.kind == "route_handler":
+                has_routes = True
+            name_lower = (node.name or "").lower()
+            for dec in node.decorators:
+                dl = dec.lower()
+                if any(r in dl for r in _ROUTE_DECORATORS):
+                    has_routes = True
+                if "command" in dl or "click" in dl or "typer" in dl:
+                    has_cli = True
+            if _name_has_indicator(name_lower, _CLI_INDICATORS):
+                has_cli = True
+
+    systems_count = sum(lang_counts.get(l, 0) for l in _SYSTEMS_LANGUAGES)
+    total = sum(lang_counts.values())
+
+    if has_routes:
+        return "web"
+    if has_cli:
+        return "cli"
+    if total > 0 and systems_count / total > 0.5:
+        return "systems"
+    return "general"
+
+
+def _classify_extension_type(node: ASTNode, codebase_type: str) -> ExtensionType:
     """Classify what type of extension this node supports."""
     if node.kind == "route_handler":
         return ExtensionType.NEW_API_ENDPOINT
@@ -53,18 +143,46 @@ def _classify_extension_type(node: ASTNode) -> ExtensionType:
             return ExtensionType.NEW_API_ENDPOINT
         if "middleware" in dec_lower:
             return ExtensionType.MIDDLEWARE
+        if "command" in dec_lower or "click" in dec_lower or "typer" in dec_lower:
+            return ExtensionType.CLI_COMMAND
+
+    name_lower = (node.name or "").lower()
+
+    if _name_has_indicator(name_lower, _TEST_INDICATORS):
+        return ExtensionType.TEST_ENTRY
 
     if node.kind == "class":
         if any(ind in (node.name or "") for ind in _MODEL_INDICATORS):
             return ExtensionType.DATA_MODEL_EXTENSION
+        if _name_has_indicator(name_lower, _STRUCT_INDICATORS):
+            return ExtensionType.DATA_STRUCTURE
+        if codebase_type == "systems":
+            return ExtensionType.DATA_STRUCTURE
         return ExtensionType.BUSINESS_RULE
 
-    name_lower = (node.name or "").lower()
-    if any(ind in name_lower for ind in _EVENT_INDICATORS):
+    if _name_has_indicator(name_lower, _ALGO_INDICATORS):
+        return ExtensionType.ALGORITHM
+
+    if _name_has_indicator(name_lower, _EVENT_INDICATORS):
         return ExtensionType.EVENT_HANDLER
 
-    if "config" in name_lower or "setting" in name_lower or "register" in name_lower:
+    if _name_has_indicator(name_lower, {"config", "setting", "register"}):
         return ExtensionType.CONFIGURATION
+
+    if _name_has_indicator(name_lower, _CLI_INDICATORS):
+        return ExtensionType.CLI_COMMAND
+
+    if codebase_type == "systems":
+        if _name_has_indicator(name_lower, _LIFECYCLE_INDICATORS):
+            return ExtensionType.LIBRARY_API
+        if _name_has_indicator(name_lower, _ALGO_INDICATORS):
+            return ExtensionType.ALGORITHM
+        if _is_header_file(node.file_path):
+            return ExtensionType.LIBRARY_API
+        return ExtensionType.LIBRARY_API
+
+    if _name_has_indicator(name_lower, _ALGO_INDICATORS):
+        return ExtensionType.ALGORITHM
 
     if "util" in node.file_path.lower() or "helper" in node.file_path.lower():
         return ExtensionType.UTILITY_FUNCTION
@@ -74,52 +192,120 @@ def _classify_extension_type(node: ASTNode) -> ExtensionType:
 
 # ── Scoring ──────────────────────────────────────────────────────
 
-def _sigmoid(x: float, midpoint: float = 50, steepness: float = 0.1) -> float:
-    return 1.0 / (1.0 + math.exp(-steepness * (midpoint - x)))
-
-
 def _normalize(value: float, min_val: float, max_val: float) -> float:
     if max_val <= min_val:
         return 0.0
     return max(0.0, min(1.0, (value - min_val) / (max_val - min_val)))
 
 
+def _loc_signal(loc: int) -> float:
+    """Favor functions with meaningful size (10-100 LOC). Tiny or huge score lower."""
+    if loc <= 2:
+        return 0.1
+    if loc <= 5:
+        return 0.3
+    if loc <= 15:
+        return 0.6
+    if loc <= 50:
+        return 1.0
+    if loc <= 100:
+        return 0.8
+    return 0.5
+
+
+def _complexity_signal(cc: int) -> float:
+    """Moderate complexity = best task candidate. Trivial or spaghetti = worse."""
+    if cc <= 1:
+        return 0.2
+    if cc <= 3:
+        return 0.5
+    if cc <= 10:
+        return 1.0
+    if cc <= 20:
+        return 0.7
+    return 0.3
+
+
 def _pattern_bonus(ext_type: ExtensionType) -> float:
     bonuses = {
-        ExtensionType.NEW_API_ENDPOINT: 0.30,
-        ExtensionType.DATA_MODEL_EXTENSION: 0.20,
-        ExtensionType.EVENT_HANDLER: 0.15,
-        ExtensionType.MIDDLEWARE: 0.10,
-        ExtensionType.BUSINESS_RULE: 0.05,
+        ExtensionType.NEW_API_ENDPOINT: 1.0,
+        ExtensionType.LIBRARY_API: 0.9,
+        ExtensionType.ALGORITHM: 0.85,
+        ExtensionType.DATA_MODEL_EXTENSION: 0.8,
+        ExtensionType.EVENT_HANDLER: 0.75,
+        ExtensionType.MIDDLEWARE: 0.7,
+        ExtensionType.CLI_COMMAND: 0.7,
+        ExtensionType.DATA_STRUCTURE: 0.65,
+        ExtensionType.BUSINESS_RULE: 0.5,
+        ExtensionType.INTEGRATION: 0.5,
+        ExtensionType.UTILITY_FUNCTION: 0.4,
+        ExtensionType.CONFIGURATION: 0.3,
+        ExtensionType.TEST_ENTRY: 0.1,
     }
-    return bonuses.get(ext_type, 0.0)
+    return bonuses.get(ext_type, 0.3)
 
 
-def compute_extension_score(ep: ExtensionPoint, max_coupling: int = 1) -> float:
+def compute_extension_score(
+    ep: ExtensionPoint,
+    max_coupling: int = 1,
+    max_dependents: int = 1,
+) -> float:
     """Compute composite extension point score.
 
-    score = w1*isolation + w2*testability + w3*complexity_budget + w4*pattern_bonus
-
-    Weights: w1=0.30, w2=0.25, w3=0.25, w4=0.20
+    Multi-signal scoring:
+      - pattern_bonus (0.25): how valuable is this type of extension
+      - loc_signal    (0.20): right-sized functions make better tasks
+      - complexity    (0.15): moderate complexity = interesting task
+      - dependents    (0.15): more callers = more impactful change point
+      - isolation     (0.10): loosely coupled = easier to extend
+      - testability   (0.10): tested code = safer to modify
+      - docstring     (0.05): documented = more discoverable
     """
+    pattern = _pattern_bonus(ep.extension_type)
+    loc = _loc_signal(ep.loc)
+    complexity = _complexity_signal(ep.cyclomatic_complexity)
+
+    dependents = _normalize(ep.num_dependents, 0, max(max_dependents, 1))
+
     total_coupling = ep.afferent_coupling + ep.efferent_coupling
     isolation = 1.0 - _normalize(total_coupling, 0, max(max_coupling * 2, 1))
 
-    testability = 1.0 if ep.has_tests else 0.4
+    testability = 1.0 if ep.has_tests else 0.3
+    docstring = 1.0 if ep.has_docstring else 0.2
 
-    complexity_budget = _sigmoid(ep.cyclomatic_complexity)
-
-    bonus = _pattern_bonus(ep.extension_type)
-
-    return 0.30 * isolation + 0.25 * testability + 0.25 * complexity_budget + 0.20 * bonus
+    return (
+        0.25 * pattern
+        + 0.20 * loc
+        + 0.15 * complexity
+        + 0.15 * dependents
+        + 0.10 * isolation
+        + 0.10 * testability
+        + 0.05 * docstring
+    )
 
 
 # ── Detection ────────────────────────────────────────────────────
 
-def _is_extensible(node: ASTNode) -> bool:
+def _is_extensible(node: ASTNode, codebase_type: str) -> bool:
     """Check if a node is a valid extension point candidate."""
-    if node.name.startswith("_") and node.kind != "route_handler":
+    name = node.name or ""
+    name_lower = name.lower()
+
+    if node.kind == "route_handler":
+        return True
+
+    if name.startswith("_") and not name.startswith("__"):
+        if codebase_type != "systems":
+            return False
+
+    if name_lower == "main" and node.kind == "function":
+        if codebase_type == "systems":
+            return False
+        return True
+
+    if any(ti in name_lower for ti in {"test_", "_test", "spec_"}):
         return False
+
     if node.kind == "class":
         return True
     if node.kind in ("function", "method", "route_handler"):
@@ -182,6 +368,7 @@ def detect_extension_points(
     test_infra: TestInfraInfo,
 ) -> list[ExtensionPoint]:
     """Detect and score extension points across the codebase."""
+    codebase_type = _detect_codebase_type(modules)
     test_files = set(test_infra.test_files)
 
     betweenness = {}
@@ -195,6 +382,11 @@ def detect_extension_points(
         c = dep_graph.in_degree(node) + dep_graph.out_degree(node)
         max_coupling = max(max_coupling, c)
 
+    max_dependents = 1
+    for node in call_graph.nodes:
+        d = call_graph.in_degree(node)
+        max_dependents = max(max_dependents, d)
+
     candidates: list[ExtensionPoint] = []
 
     for mod in modules:
@@ -202,15 +394,21 @@ def detect_extension_points(
         has_tests = _check_test_exists(mod_path, test_files)
 
         for node in mod.all_nodes:
-            if not _is_extensible(node):
+            if not _is_extensible(node, codebase_type):
                 continue
 
-            ext_type = _classify_extension_type(node)
+            ext_type = _classify_extension_type(node, codebase_type)
 
             cc = 1
             file_complexity = complexity_map.get(mod_path)
             if file_complexity:
                 cc = max(1, file_complexity.cyclomatic // max(len(mod.functions), 1))
+
+            node_loc = node.end_line - node.start_line + 1
+
+            num_deps = 0
+            if node.qualified_name in call_graph:
+                num_deps = call_graph.in_degree(node.qualified_name)
 
             ep = ExtensionPoint(
                 file_path=mod_path,
@@ -220,12 +418,12 @@ def detect_extension_points(
                 efferent_coupling=dep_graph.out_degree(mod_path) if mod_path in dep_graph else 0,
                 betweenness=betweenness.get(mod_path, 0.0),
                 cyclomatic_complexity=cc,
-                loc=node.end_line - node.start_line + 1,
+                loc=node_loc,
                 has_tests=has_tests,
                 has_docstring=node.docstring is not None,
-                num_dependents=call_graph.in_degree(node.qualified_name) if node.qualified_name in call_graph else 0,
+                num_dependents=num_deps,
             )
-            ep.score = compute_extension_score(ep, max_coupling)
+            ep.score = compute_extension_score(ep, max_coupling, max_dependents)
             candidates.append(ep)
 
     candidates.sort(key=lambda ep: ep.score, reverse=True)

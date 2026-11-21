@@ -44,6 +44,19 @@ class ComplexitySummaryResponse(BaseModel):
     files_analyzed: int
 
 
+class CliPushRequest(BaseModel):
+    project_name: str
+    project_path: str
+    api_token: str
+    result: dict
+
+
+class CliPushResponse(BaseModel):
+    project_id: str
+    analysis_id: str
+    view_url: str
+
+
 class AnalysisResponse(BaseModel):
     id: str
     snapshot_id: str
