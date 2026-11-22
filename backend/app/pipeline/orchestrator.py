@@ -1,4 +1,4 @@
-"""Pipeline orchestrator -- coordinates Architect -> MMR -> Specifier -> Scorer."""
+"""Pipeline orchestrator -- coordinates Architect -> MMR -> Specifier -> Scorer -> Implementer -> Tester."""
 
 from __future__ import annotations
 
@@ -9,9 +9,12 @@ from typing import Callable
 
 from .architect import select_tasks
 from .claude_client import ClaudeClient
+from .implementer import generate_implementation
 from .mmr import mmr_select
 from .scorer import score_task
 from .specifier import generate_spec
+from .test_scorer import score_tests
+from .tester import generate_tests
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +35,8 @@ class PipelineConfig:
     mmr_lambda: float = 0.6
     quality_threshold: float = 0.6
     max_regenerations: int = 2
+    max_test_refinements: int = 3
+    test_quality_threshold: float = 0.6
     model: str = "claude-sonnet-5-5"
     scorer_model: str = "claude-haiku-5-5"
 
@@ -212,8 +217,143 @@ def run_pipeline(
         "passed": passed_count,
     }
 
+    # ── Stage 5: Implementer ───────────────────────────────────
+    emit("implementer", "started",
+         f"Generating reference implementations for {len(validated)} tasks")
+    t5 = time.time()
+
+    implemented: list[dict] = []
+    for i, spec in enumerate(validated):
+        progress = (i + 1) / len(validated) if validated else 1.0
+        emit("implementer", "progress",
+             f"Implementing task {i + 1}/{len(validated)}: {spec.get('title', '?')}",
+             progress=progress)
+        try:
+            impl = generate_implementation(spec, analysis, client)
+            spec["implementation"] = impl
+            implemented.append(spec)
+            file_count = len(impl.get("files", []))
+            emit("implementer", "progress",
+                 f"Task {i + 1}: generated {file_count} file(s)",
+                 progress=progress)
+        except Exception as exc:
+            emit("implementer", "error",
+                 f"Implementer failed for task {i + 1}: {exc}")
+            logger.warning("Implementer failed for %s: %s", spec.get("title"), exc)
+            spec["implementation"] = {"files": [], "implementation_notes": f"Error: {exc}", "requirements_addressed": []}
+            implemented.append(spec)
+
+    emit("implementer", "completed",
+         f"Generated implementations for {len(implemented)} tasks", progress=1.0)
+    result.stages["implementer"] = {
+        "time": round(time.time() - t5, 1),
+        "implemented": len(implemented),
+    }
+
+    # ── Stage 6: Tester + Test Sufficiency Loop ─────────────────
+    emit("tester", "started",
+         f"Generating and validating tests for {len(implemented)} tasks")
+    t6 = time.time()
+    total_refinements = 0
+
+    tested: list[dict] = []
+    for i, spec in enumerate(implemented):
+        progress = (i + 1) / len(implemented) if implemented else 1.0
+        impl = spec.get("implementation", {})
+        if not impl.get("files"):
+            emit("tester", "progress",
+                 f"Task {i + 1}: skipped (no implementation)",
+                 progress=progress)
+            tested.append(spec)
+            continue
+
+        emit("tester", "progress",
+             f"Writing tests {i + 1}/{len(implemented)}: {spec.get('title', '?')}",
+             progress=progress)
+
+        current_tests = None
+        test_passed = False
+
+        for refinement in range(config.max_test_refinements + 1):
+            try:
+                if refinement == 0:
+                    current_tests = generate_tests(spec, impl, analysis, client)
+                else:
+                    feedback_spec = dict(spec)
+                    feedback_spec["_test_feedback"] = test_score_result.get("feedback", "")
+                    feedback_spec["_missing_tests"] = test_score_result.get("missing_tests", [])
+                    feedback_spec["_weak_tests"] = test_score_result.get("weak_tests", [])
+                    current_tests = generate_tests(feedback_spec, impl, analysis, client)
+                    total_refinements += 1
+
+                ft_count = len(current_tests.get("feature_tests", []))
+                rt_count = len(current_tests.get("regression_tests", []))
+
+                try:
+                    test_score_result = score_tests(spec, impl, current_tests, scorer_client)
+                    test_overall = test_score_result.get("overall_score", 0)
+                    test_passed = test_score_result.get("passed",
+                                                        test_overall >= config.test_quality_threshold)
+
+                    if test_passed:
+                        current_tests["test_quality_score"] = test_score_result
+                        emit("tester", "progress",
+                             f"Task {i + 1}: PASSED test sufficiency ({test_overall:.2f}) "
+                             f"-- {ft_count} feature, {rt_count} regression",
+                             progress=progress)
+                        break
+
+                    if refinement < config.max_test_refinements:
+                        emit("tester", "progress",
+                             f"Task {i + 1}: FAILED test sufficiency ({test_overall:.2f}) "
+                             f"-- refining ({refinement + 1}/{config.max_test_refinements})",
+                             progress=progress)
+                    else:
+                        current_tests["test_quality_score"] = test_score_result
+                        emit("tester", "progress",
+                             f"Task {i + 1}: test score {test_overall:.2f} after "
+                             f"{config.max_test_refinements} refinements "
+                             f"-- {ft_count} feature, {rt_count} regression",
+                             progress=progress)
+
+                except Exception as score_exc:
+                    logger.warning("Test scorer error for task %d: %s", i + 1, score_exc)
+                    current_tests["test_quality_score"] = {
+                        "overall_score": 0, "passed": False,
+                        "error": str(score_exc),
+                    }
+                    break
+
+            except Exception as exc:
+                emit("tester", "error",
+                     f"Tester failed for task {i + 1}: {exc}")
+                logger.warning("Tester failed for %s: %s", spec.get("title"), exc)
+                current_tests = {
+                    "feature_tests": [], "regression_tests": [],
+                    "test_notes": f"Error: {exc}", "coverage_summary": {},
+                }
+                break
+
+        spec["tests"] = current_tests
+        tested.append(spec)
+
+    test_passed_count = sum(
+        1 for t in tested
+        if t.get("tests", {}).get("test_quality_score", {}).get("passed", False)
+    )
+    emit("tester", "completed",
+         f"Generated tests for {len(tested)} tasks "
+         f"({test_passed_count} passed sufficiency, {total_refinements} refinements)",
+         progress=1.0)
+    result.stages["tester"] = {
+        "time": round(time.time() - t6, 1),
+        "tested": len(tested),
+        "passed_sufficiency": test_passed_count,
+        "refinements": total_refinements,
+    }
+
     # ── Finalize ────────────────────────────────────────────────
-    result.tasks = validated
+    result.tasks = tested
     result.total_time = round(time.time() - t_start, 1)
     result.token_usage = {
         "input_tokens": client.usage.input_tokens + scorer_client.usage.input_tokens,

@@ -239,3 +239,271 @@ SCORER_OUTPUT_SCHEMA = {
     },
     "required": ["scores", "overall_score", "passed", "feedback"],
 }
+
+
+# -- Implementer Agent -----------------------------------------------------
+
+IMPLEMENTER_SYSTEM = """\
+You are the Implementer Agent for EscapeVelocity, an autonomous coding task factory.
+
+Your role: given a detailed task specification and the target codebase's conventions, \
+produce a complete, correct reference implementation that satisfies every requirement.
+
+Rules:
+- Follow the codebase's naming convention, import style, and patterns EXACTLY
+- Implement ALL requirements marked "must" -- skip nothing
+- Handle EVERY edge case listed in the specification
+- Write clean, production-quality code with appropriate error handling
+- Do NOT add features beyond what the spec requires
+- Do NOT write tests -- the Tester Agent handles that
+
+{codebase_context}"""
+
+IMPLEMENTER_USER = """\
+Implement this coding task:
+
+Title: {title}
+Summary: {summary}
+Target file: {target_file}
+Target function/class: {target_name}
+Difficulty: {difficulty}
+Extension type: {extension_type}
+
+Requirements:
+{requirements_text}
+
+Acceptance criteria:
+{acceptance_text}
+
+Edge cases to handle:
+{edge_cases_text}
+
+Constraints:
+{constraints_text}
+
+Conventions to follow:
+{conventions_text}
+
+Produce the complete implementation. For each file you modify or create, provide \
+the full file path and the complete code content."""
+
+IMPLEMENTER_OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "files": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "content": {"type": "string"},
+                    "action": {
+                        "type": "string",
+                        "enum": ["create", "modify"],
+                    },
+                    "description": {"type": "string"},
+                },
+                "required": ["path", "content", "action", "description"],
+            },
+            "minItems": 1,
+        },
+        "implementation_notes": {"type": "string"},
+        "requirements_addressed": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+    },
+    "required": ["files", "implementation_notes", "requirements_addressed"],
+}
+
+
+# -- Tester Agent ----------------------------------------------------------
+
+TESTER_SYSTEM = """\
+You are the Tester Agent for EscapeVelocity, an autonomous coding task factory.
+
+Your role: given a task specification and its reference implementation, write \
+comprehensive tests that PROVE the implementation is correct.
+
+You write TWO kinds of tests:
+
+1. FEATURE TESTS -- verify the new behavior satisfies every requirement
+   - One or more test per acceptance criterion
+   - Cover ALL edge cases from the specification
+   - Test error handling and boundary conditions
+   - These tests must PASS with the implementation and FAIL without it
+
+2. REGRESSION TESTS -- verify existing functionality is preserved
+   - Test that pre-existing behavior still works after the change
+   - Cover the main code paths of functions the implementation touches
+   - These tests must PASS both with and without the implementation
+
+Use the codebase's test framework and conventions. Write tests that are:
+- Deterministic (no randomness, no timing dependencies)
+- Independent (each test runs in isolation)
+- Descriptive (test names explain what they verify)
+- Minimal (test one thing per test function)
+
+{codebase_context}"""
+
+TESTER_USER = """\
+Write comprehensive tests for this implementation:
+
+Task: {title}
+Summary: {summary}
+Target file: {target_file}
+Difficulty: {difficulty}
+
+Requirements:
+{requirements_text}
+
+Acceptance criteria:
+{acceptance_text}
+
+Edge cases:
+{edge_cases_text}
+
+Implementation files:
+{implementation_summary}
+
+Test framework: {test_framework}
+Test conventions: {test_conventions}
+
+Generate BOTH feature tests and regression tests. Feature tests must FAIL \
+without the implementation (this is verified by the Validator).{regen_suffix}"""
+
+TESTER_REGEN_SUFFIX = """
+
+--- PREVIOUS TEST SUITE FAILED SUFFICIENCY CHECK ---
+Quality feedback: {feedback}
+
+Missing tests that must be added:
+{missing_tests}
+
+Weak tests that need strengthening:
+{weak_tests}
+
+Fix ALL of these issues. Add the missing tests and improve the weak ones."""
+
+TESTER_OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "feature_tests": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "content": {"type": "string"},
+                    "description": {"type": "string"},
+                    "tests_requirement": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    },
+                },
+                "required": ["path", "content", "description"],
+            },
+            "minItems": 1,
+        },
+        "regression_tests": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "content": {"type": "string"},
+                    "description": {"type": "string"},
+                },
+                "required": ["path", "content", "description"],
+            },
+        },
+        "test_notes": {"type": "string"},
+        "coverage_summary": {
+            "type": "object",
+            "properties": {
+                "requirements_covered": {"type": "integer"},
+                "edge_cases_covered": {"type": "integer"},
+                "feature_test_count": {"type": "integer"},
+                "regression_test_count": {"type": "integer"},
+            },
+        },
+    },
+    "required": ["feature_tests", "test_notes", "coverage_summary"],
+}
+
+
+# -- Test Sufficiency Scorer -----------------------------------------------
+
+TEST_SCORER_SYSTEM = """\
+You are a strict Test Sufficiency Scorer for coding task packages.
+
+You evaluate whether the generated tests are good enough to certify a task package. \
+A good test suite:
+- Covers EVERY "must" requirement with at least one test
+- Tests ALL edge cases from the specification
+- Has feature tests that would genuinely FAIL without the implementation
+- Has regression tests that protect existing behavior
+- Uses proper assertions (not just "runs without error")
+- Tests boundary conditions and error paths
+
+Score each dimension 0.0 to 1.0:
+- requirement_coverage: What fraction of "must" requirements have a corresponding test?
+- edge_case_coverage: What fraction of listed edge cases are tested?
+- differential_quality: Would these feature tests actually fail without the implementation? \
+  (tests that just check "no error" or test trivial things score low)
+- assertion_quality: Do tests make specific, meaningful assertions? \
+  (assertEqual on exact values > assertTrue on vague conditions)
+- independence: Can each test run in isolation without depending on other tests?
+
+The overall score is the weighted mean:
+  0.30 * requirement_coverage + 0.25 * differential_quality + \
+0.20 * edge_case_coverage + 0.15 * assertion_quality + 0.10 * independence
+
+Pass threshold: 0.60"""
+
+TEST_SCORER_USER = """\
+Evaluate this test suite for sufficiency:
+
+Task specification:
+{spec_json}
+
+Implementation:
+{impl_json}
+
+Tests:
+{tests_json}
+
+Score the test suite, determine pass/fail (threshold: 0.60), and if failing, \
+explain exactly what tests are missing or weak."""
+
+TEST_SCORER_OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "scores": {
+            "type": "object",
+            "properties": {
+                "requirement_coverage": {"type": "number"},
+                "edge_case_coverage": {"type": "number"},
+                "differential_quality": {"type": "number"},
+                "assertion_quality": {"type": "number"},
+                "independence": {"type": "number"},
+            },
+            "required": [
+                "requirement_coverage", "edge_case_coverage",
+                "differential_quality", "assertion_quality", "independence",
+            ],
+        },
+        "overall_score": {"type": "number"},
+        "passed": {"type": "boolean"},
+        "feedback": {"type": "string"},
+        "missing_tests": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "weak_tests": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+    },
+    "required": ["scores", "overall_score", "passed", "feedback"],
+}

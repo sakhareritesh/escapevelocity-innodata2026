@@ -300,6 +300,8 @@ _STAGE_ICONS = {
     "mmr": "[bold magenta]>[/bold magenta]",
     "specifier": "[bold green]>[/bold green]",
     "scorer": "[bold yellow]>[/bold yellow]",
+    "implementer": "[bold blue]>[/bold blue]",
+    "tester": "[bold green]>[/bold green]",
 }
 
 _STAGE_LABELS = {
@@ -307,6 +309,8 @@ _STAGE_LABELS = {
     "mmr": "MMR Diversity",
     "specifier": "Specifier Agent",
     "scorer": "Quality Scorer",
+    "implementer": "Implementer Agent",
+    "tester": "Tester Agent",
 }
 
 
@@ -397,6 +401,49 @@ def print_task_package(task: dict, index: int) -> None:
     if skills:
         header.add_row("Skills", ", ".join(skills))
 
+    impl = task.get("implementation", {})
+    impl_files = impl.get("files", [])
+    if impl_files:
+        header.add_row("", "")
+        header.add_row("[dim]Implementation[/dim]", f"{len(impl_files)} file(s)")
+        for f in impl_files[:5]:
+            action = f.get("action", "modify").upper()
+            fpath = f.get("path", "?")
+            fdesc = f.get("description", "")[:60]
+            loc = f.get("content", "").count("\n") + 1
+            a_color = "green" if action == "CREATE" else "yellow"
+            header.add_row(
+                "",
+                f"  [{a_color}][{action}][/{a_color}] {fpath} ({loc} LOC) -- {fdesc}",
+            )
+
+    tests = task.get("tests", {})
+    ft = tests.get("feature_tests", [])
+    rt = tests.get("regression_tests", [])
+    if ft or rt:
+        header.add_row("", "")
+        header.add_row("[dim]Tests[/dim]", f"{len(ft)} feature, {len(rt)} regression")
+        for t in ft[:3]:
+            header.add_row("", f"  [green][OK][/green] {t.get('path', '?')} -- {t.get('description', '')[:60]}")
+        for t in rt[:2]:
+            header.add_row("", f"  [blue][OK][/blue] {t.get('path', '?')} -- {t.get('description', '')[:60]}")
+
+    cov = tests.get("coverage_summary", {})
+    if cov:
+        header.add_row(
+            "Coverage",
+            f"Reqs: {cov.get('requirements_covered', 0)}, "
+            f"Edge cases: {cov.get('edge_cases_covered', 0)}, "
+            f"Tests: {cov.get('feature_test_count', 0)}+{cov.get('regression_test_count', 0)}",
+        )
+
+    tqs = tests.get("test_quality_score", {})
+    if tqs:
+        tq_score = tqs.get("overall_score", 0)
+        tq_passed = tqs.get("passed", False)
+        tq_badge = "[bold green]PASSED[/bold green]" if tq_passed else "[bold yellow]LOW[/bold yellow]"
+        header.add_row("Test Quality", f"{tq_score:.2f}  {tq_badge}")
+
     console.print(Panel(
         header,
         title=f"[bold]Task {index + 1}",
@@ -456,6 +503,12 @@ def print_pipeline_summary(result) -> None:
             detail = f"{sdata.get('specs', 0)} specifications"
         elif sname == "scorer":
             detail = f"{sdata.get('validated', 0)} validated, {sdata.get('passed', 0)} passed"
+        elif sname == "implementer":
+            detail = f"{sdata.get('implemented', 0)} implementations"
+        elif sname == "tester":
+            detail = (f"{sdata.get('tested', 0)} test suites, "
+                      f"{sdata.get('passed_sufficiency', 0)} passed, "
+                      f"{sdata.get('refinements', 0)} refinements")
         else:
             detail = ""
         stage_table.add_row(label, t, detail)
@@ -470,7 +523,7 @@ def print_pipeline_summary(result) -> None:
         model_table.add_column("Tokens", justify="right", width=12)
         model_table.add_column("Cost", justify="right", width=10)
 
-        roles = {"sonnet": "Architect + Specifier", "haiku": "Scorer", "opus": "All"}
+        roles = {"sonnet": "Architect + Specifier + Implementer + Tester", "haiku": "Scorer", "opus": "All"}
         for model_name, mdata in models.items():
             role = "All"
             for key, label in roles.items():

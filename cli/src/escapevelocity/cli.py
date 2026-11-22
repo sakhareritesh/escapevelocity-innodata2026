@@ -401,7 +401,7 @@ def _run_generate_rich(
 
     console.print("  [bold cyan]Phase 2/2[/bold cyan]  LLM Task Generation Pipeline")
     console.print(
-        f"  [dim]Architect/Specifier: {config.model}[/dim]\n"
+        f"  [dim]Architect/Specifier/Implementer/Tester: {config.model}[/dim]\n"
         f"  [dim]Scorer: {config.scorer_model}  |  Tasks: {num_tasks}  |  MMR l={mmr_lambda}[/dim]"
     )
     console.print()
