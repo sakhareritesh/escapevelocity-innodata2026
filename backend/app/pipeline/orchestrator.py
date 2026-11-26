@@ -10,6 +10,7 @@ from typing import Callable
 from .architect import select_tasks
 from .claude_client import ClaudeClient
 from .implementer import generate_implementation
+from .llm_client import create_client
 from .mmr import mmr_select
 from .scorer import score_task
 from .specifier import generate_spec
@@ -39,6 +40,9 @@ class PipelineConfig:
     test_quality_threshold: float = 0.6
     model: str = "claude-sonnet-5-5"
     scorer_model: str = "claude-haiku-5-5"
+    provider: str = "claude"
+    scorer_provider: str | None = None
+    scorer_api_key: str | None = None
 
 
 @dataclass
@@ -66,8 +70,17 @@ def run_pipeline(
         if on_event:
             on_event(PipelineEvent(stage=stage, status=status, message=message, **kw))
 
-    client = ClaudeClient(api_key=api_key, model=config.model)
-    scorer_client = ClaudeClient(api_key=api_key, model=config.scorer_model)
+    if config.provider == "claude":
+        client = ClaudeClient(api_key=api_key, model=config.model)
+    else:
+        client = create_client(config.provider, api_key, model=config.model)
+
+    scorer_provider = config.scorer_provider or config.provider
+    scorer_key = config.scorer_api_key or api_key
+    if scorer_provider == "claude":
+        scorer_client = ClaudeClient(api_key=scorer_key, model=config.scorer_model)
+    else:
+        scorer_client = create_client(scorer_provider, scorer_key, model=config.scorer_model)
     result = PipelineResult()
     t_start = time.time()
 

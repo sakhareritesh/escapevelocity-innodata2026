@@ -135,7 +135,7 @@ escapevelocity/
 git clone https://github.com/sakhareritesh/escapevelocity-innodata2026.git
 cd escapevelocity-innodata2026
 cp .env.example .env
-# Edit .env with your Supabase keys
+# Edit .env with your Supabase keys and LLM provider API key
 cp .env backend/.env
 ```
 
@@ -233,40 +233,57 @@ ev analyze . --push
 
 #### `ev generate` — Generate Coding Tasks (LLM Pipeline)
 
-Runs the full six-agent pipeline: Cartographer → Architect → MMR → Specifier → Quality Scorer. Requires an Anthropic API key.
+Runs the full six-agent pipeline: Cartographer → Architect → MMR → Specifier → Quality Scorer → Implementer → Tester.
+
+**Supports multiple LLM providers** — use whichever API key you have:
 
 ```bash
-# Generate 5 tasks from the current directory
-ev generate .
+# Claude (default)
+ev generate . --provider claude --api-key sk-ant-...
+
+# Google Gemini (free tier)
+ev generate . --provider gemini --api-key AIza...
+
+# Groq (free tier)
+ev generate . --provider groq --api-key gsk_...
+
+# DeepSeek (cheapest paid)
+ev generate . --provider deepseek --api-key sk-...
+
+# OpenRouter (free models available)
+ev generate . --provider openrouter --api-key sk-or-...
+
+# Mix providers: Gemini for heavy agents, Groq for fast scoring
+ev generate . --provider gemini --scorer-provider groq
 
 # Or without installing
-python -m escapevelocity.cli generate .
-
-# Generate 3 tasks with a specific model
-ev generate . --tasks 3 --model claude-sonnet-5-5
-
-# Pass API key directly
-ev generate . --api-key sk-ant-...
-
-# Save output to a JSON file
-ev generate . --tasks 3 --output tasks.json
-
-# Adjust diversity (0 = max diversity, 1 = max relevance)
-ev generate . --lambda 0.4
+python -m escapevelocity.cli generate . --provider gemini
 ```
 
 **Options:**
 
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
+| `--provider` | `-p` | `claude` | LLM provider: claude, gemini, groq, deepseek, openrouter |
+| `--scorer-provider` | | same as `--provider` | Provider for scoring agents (can differ from main) |
 | `--tasks` | `-t` | `5` | Number of coding tasks to generate |
-| `--model` | `-m` | `claude-sonnet-5-5` | Claude model to use |
-| `--api-key` | `-k` | env/`.env` | Anthropic API key |
+| `--model` | `-m` | auto per provider | Model to use (sensible defaults per provider) |
+| `--api-key` | `-k` | env/`.env` | API key for the selected provider |
 | `--lambda` | `-l` | `0.6` | MMR diversity weight |
 | `--output` | `-o` | none | Save task packages to a JSON file |
 | `--json` | `-j` | `false` | Output raw JSON instead of formatted display |
 
-**API key resolution order:** `--api-key` flag → `ANTHROPIC_API_KEY` env var → `.env` file in project directory.
+**API key resolution order:** `--api-key` flag → `<PROVIDER>_API_KEY` env var → `.env` file in project directory.
+
+**Provider defaults:**
+
+| Provider | Main Model | Scorer Model | Env Var |
+|----------|-----------|-------------|---------|
+| `claude` | claude-sonnet-5-5 | claude-haiku-5-5 | `ANTHROPIC_API_KEY` |
+| `gemini` | gemini-2.5-flash | gemini-2.5-flash | `GEMINI_API_KEY` |
+| `groq` | llama-3.3-70b-versatile | llama-3.3-70b-versatile | `GROQ_API_KEY` |
+| `deepseek` | deepseek-chat | deepseek-chat | `DEEPSEEK_API_KEY` |
+| `openrouter` | auto | auto | `OPENROUTER_API_KEY` |
 
 #### `ev version`
 
@@ -283,9 +300,18 @@ cd my-project
 # 2. Analyze the codebase (free, no API key needed)
 ev analyze .
 
-# 3. Generate validated coding tasks (requires Anthropic API key)
+# 3a. Generate tasks with Claude (best quality)
 export ANTHROPIC_API_KEY=sk-ant-...
 ev generate . --tasks 3 --output task_packages.json
+
+# 3b. Or generate tasks for FREE with Gemini
+export GEMINI_API_KEY=AIza...
+ev generate . --provider gemini --tasks 3 --output task_packages.json
+
+# 3c. Or mix: Gemini for generation, Groq for fast scoring
+export GEMINI_API_KEY=AIza...
+export GROQ_API_KEY=gsk_...
+ev generate . --provider gemini --scorer-provider groq --tasks 3
 
 # 4. View the generated task packages
 cat task_packages.json

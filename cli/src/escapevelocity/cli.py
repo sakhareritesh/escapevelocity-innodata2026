@@ -12,20 +12,32 @@ import typer
 from rich.prompt import Prompt
 
 
-def _resolve_api_key(explicit_key: str | None, project_path: str) -> str:
-    """Resolve Anthropic API key with priority: flag > env var > .env file.
+_PROVIDER_ENV_KEYS = {
+    "claude": "ANTHROPIC_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+    "google": "GEMINI_API_KEY",
+    "groq": "GROQ_API_KEY",
+    "deepseek": "DEEPSEEK_API_KEY",
+    "openrouter": "OPENROUTER_API_KEY",
+}
+
+
+def _resolve_api_key(explicit_key: str | None, project_path: str, provider: str = "claude") -> str:
+    """Resolve API key with priority: flag > env var > .env file.
 
     Returns the key string, or empty string if not found anywhere.
     """
     if explicit_key:
         return explicit_key
 
-    env_key = os.environ.get("ANTHROPIC_API_KEY", "")
-    if env_key and env_key != "placeholder":
+    env_var = _PROVIDER_ENV_KEYS.get(provider.lower(), "ANTHROPIC_API_KEY")
+    env_key = os.environ.get(env_var, "")
+    if env_key and not env_key.startswith("your-") and env_key != "placeholder":
         return env_key
 
     for candidate in _find_env_files(project_path):
-        key = _read_key_from_env_file(candidate)
+        key = _read_key_from_env_file(candidate, env_var)
         if key:
             return key
 
@@ -61,17 +73,17 @@ def _find_env_files(project_path: str) -> list[Path]:
     return candidates
 
 
-def _read_key_from_env_file(env_path: Path) -> str:
-    """Read ANTHROPIC_API_KEY from a .env file without loading it globally."""
+def _read_key_from_env_file(env_path: Path, env_var: str = "ANTHROPIC_API_KEY") -> str:
+    """Read an API key from a .env file without loading it globally."""
     try:
         for line in env_path.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if line.startswith("#") or "=" not in line:
                 continue
             key, _, value = line.partition("=")
-            if key.strip() == "ANTHROPIC_API_KEY":
+            if key.strip() == env_var:
                 value = value.strip().strip("'\"")
-                if value and value != "placeholder":
+                if value and not value.startswith("your-") and value != "placeholder":
                     return value
     except OSError:
         pass
@@ -275,19 +287,28 @@ def generate(
     path: str = typer.Argument(".", help="Path to the project directory."),
     num_tasks: int = typer.Option(5, "--tasks", "-t", help="Number of coding tasks to generate."),
     output_json: bool = typer.Option(False, "--json", "-j", help="Output raw JSON instead of formatted display."),
-    model: str = typer.Option(
-        "claude-sonnet-5-5", "--model", "-m",
-        help="Claude model to use.",
+    provider: str = typer.Option(
+        "claude", "--provider", "-p",
+        help="LLM provider: claude, gemini, groq, deepseek, openrouter.",
     ),
-    api_key: str = typer.Option(None, "--api-key", "-k", help="Anthropic API key (or set ANTHROPIC_API_KEY)."),
+    model: str = typer.Option(
+        "", "--model", "-m",
+        help="Model to use (defaults per provider).",
+    ),
+    scorer_provider: str = typer.Option(
+        "", "--scorer-provider",
+        help="Provider for scoring agents (defaults to main provider).",
+    ),
+    api_key: str = typer.Option(None, "--api-key", "-k", help="API key (or set via env var)."),
     mmr_lambda: float = typer.Option(0.6, "--lambda", "-l", help="MMR diversity weight (0=max diversity, 1=max relevance)."),
     output_file: str = typer.Option(None, "--output", "-o", help="Save task packages to a JSON file."),
 ) -> None:
     """Generate validated coding tasks from a codebase.
 
-    Runs the full pipeline: Cartographer -> Architect -> MMR -> Specifier -> Scorer.
+    Runs the full pipeline: Cartographer -> Architect -> MMR -> Specifier -> Scorer -> Implementer -> Tester.
 
-    API key priority: --api-key flag > ANTHROPIC_API_KEY env var > .env file.
+    Supported providers: claude, gemini, groq, deepseek, openrouter.
+    API key priority: --api-key flag > <PROVIDER>_API_KEY env var > .env file.
     """
     project_path = Path(path).resolve()
 
@@ -295,21 +316,40 @@ def generate(
         console.print(f"[bold red]Error:[/bold red] '{path}' is not a directory.")
         raise typer.Exit(1)
 
-    resolved_key = _resolve_api_key(api_key, str(project_path))
+    resolved_key = _resolve_api_key(api_key, str(project_path), provider)
+    env_var = _PROVIDER_ENV_KEYS.get(provider.lower(), "ANTHROPIC_API_KEY")
     if not resolved_key:
         console.print(
-            "[bold red]Error:[/bold red] No Anthropic API key found.\n\n"
-            "  Provide it in any of these ways (checked in order):\n"
-            "  [bold]1.[/bold] Pass [bold]--api-key sk-ant-...[/bold] flag\n"
-            "  [bold]2.[/bold] Set [bold]ANTHROPIC_API_KEY[/bold] environment variable\n"
-            "  [bold]3.[/bold] Add [bold]ANTHROPIC_API_KEY=sk-ant-...[/bold] to a .env file in your project\n"
+            f"[bold red]Error:[/bold red] No API key found for provider '{provider}'.\n\n"
+            f"  Provide it in any of these ways (checked in order):\n"
+            f"  [bold]1.[/bold] Pass [bold]--api-key YOUR_KEY[/bold] flag\n"
+            f"  [bold]2.[/bold] Set [bold]{env_var}[/bold] environment variable\n"
+            f"  [bold]3.[/bold] Add [bold]{env_var}=...[/bold] to a .env file in your project\n"
         )
         raise typer.Exit(1)
 
+    actual_scorer_provider = scorer_provider or provider
+    scorer_key = resolved_key
+    if actual_scorer_provider != provider:
+        scorer_key = _resolve_api_key(None, str(project_path), actual_scorer_provider)
+        if not scorer_key:
+            scorer_env = _PROVIDER_ENV_KEYS.get(actual_scorer_provider.lower(), "")
+            console.print(
+                f"[bold red]Error:[/bold red] No API key for scorer provider '{actual_scorer_provider}'.\n"
+                f"  Set [bold]{scorer_env}[/bold] env var or in .env file."
+            )
+            raise typer.Exit(1)
+
+    gen_opts = {
+        "provider": provider,
+        "scorer_provider": actual_scorer_provider,
+        "scorer_key": scorer_key if actual_scorer_provider != provider else None,
+    }
+
     if output_json:
-        _run_generate_json(str(project_path), resolved_key, num_tasks, model, mmr_lambda)
+        _run_generate_json(str(project_path), resolved_key, num_tasks, model, mmr_lambda, **gen_opts)
     else:
-        _run_generate_rich(str(project_path), resolved_key, num_tasks, model, mmr_lambda, output_file)
+        _run_generate_rich(str(project_path), resolved_key, num_tasks, model, mmr_lambda, output_file, **gen_opts)
 
 
 def _run_generate_rich(
@@ -319,6 +359,9 @@ def _run_generate_rich(
     model: str,
     mmr_lambda: float,
     output_file: str | None = None,
+    provider: str = "claude",
+    scorer_provider: str = "claude",
+    scorer_key: str | None = None,
 ) -> None:
     print_pipeline_banner()
     project_name = Path(project_path).name
@@ -393,16 +436,30 @@ def _run_generate_rich(
     # ── Phase 2: LLM Pipeline ────────────────────────────────
     from escapevelocity.pipeline import run_pipeline, PipelineConfig
 
+    _PROVIDER_DEFAULTS = {
+        "claude": ("claude-sonnet-5-5", "claude-haiku-5-5"),
+        "gemini": ("gemini-2.5-flash", "gemini-2.5-flash"),
+        "groq": ("llama-3.3-70b-versatile", "llama-3.3-70b-versatile"),
+        "deepseek": ("deepseek-chat", "deepseek-chat"),
+        "openrouter": ("auto", "auto"),
+    }
+    defaults = _PROVIDER_DEFAULTS.get(provider, ("claude-sonnet-5-5", "claude-haiku-5-5"))
+    scorer_defaults = _PROVIDER_DEFAULTS.get(scorer_provider, defaults)
+
     config = PipelineConfig(
         num_tasks=num_tasks,
         mmr_lambda=mmr_lambda,
-        model=model,
+        model=model or defaults[0],
+        scorer_model=scorer_defaults[1],
+        provider=provider,
+        scorer_provider=scorer_provider,
+        scorer_api_key=scorer_key,
     )
 
     console.print("  [bold cyan]Phase 2/2[/bold cyan]  LLM Task Generation Pipeline")
     console.print(
-        f"  [dim]Architect/Specifier/Implementer/Tester: {config.model}[/dim]\n"
-        f"  [dim]Scorer: {config.scorer_model}  |  Tasks: {num_tasks}  |  MMR l={mmr_lambda}[/dim]"
+        f"  [dim]Provider: {provider}  |  Model: {config.model}[/dim]\n"
+        f"  [dim]Scorer: {scorer_provider}/{config.scorer_model}  |  Tasks: {num_tasks}  |  MMR l={mmr_lambda}[/dim]"
     )
     console.print()
 
@@ -452,6 +509,9 @@ def _run_generate_json(
     num_tasks: int,
     model: str,
     mmr_lambda: float,
+    provider: str = "claude",
+    scorer_provider: str = "claude",
+    scorer_key: str | None = None,
 ) -> None:
     from escapevelocity.analysis.cartographer import analyze_repository
     from escapevelocity.pipeline import run_pipeline, PipelineConfig
@@ -462,7 +522,25 @@ def _run_generate_json(
     analysis["project_path"] = project_path
     analysis["project_name"] = Path(project_path).name
 
-    config = PipelineConfig(num_tasks=num_tasks, mmr_lambda=mmr_lambda, model=model)
+    _PROVIDER_DEFAULTS = {
+        "claude": ("claude-sonnet-5-5", "claude-haiku-5-5"),
+        "gemini": ("gemini-2.5-flash", "gemini-2.5-flash"),
+        "groq": ("llama-3.3-70b-versatile", "llama-3.3-70b-versatile"),
+        "deepseek": ("deepseek-chat", "deepseek-chat"),
+        "openrouter": ("auto", "auto"),
+    }
+    defaults = _PROVIDER_DEFAULTS.get(provider, ("claude-sonnet-5-5", "claude-haiku-5-5"))
+    scorer_defaults = _PROVIDER_DEFAULTS.get(scorer_provider, defaults)
+
+    config = PipelineConfig(
+        num_tasks=num_tasks,
+        mmr_lambda=mmr_lambda,
+        model=model or defaults[0],
+        scorer_model=scorer_defaults[1],
+        provider=provider,
+        scorer_provider=scorer_provider,
+        scorer_api_key=scorer_key,
+    )
     pipeline_result = run_pipeline(analysis=analysis, api_key=api_key, config=config)
 
     output = {

@@ -9,8 +9,18 @@ class Settings(BaseSettings):
     # Redis (for ARQ task queue)
     REDIS_URL: str = "redis://localhost:6379/0"
 
-    # LLM
+    # LLM — provider selection
+    LLM_PROVIDER: str = "claude"
+    LLM_SCORER_PROVIDER: str = ""
+    LLM_MODEL: str = ""
+    LLM_SCORER_MODEL: str = ""
+
+    # LLM — API keys (set whichever provider you use)
     ANTHROPIC_API_KEY: str = ""
+    GEMINI_API_KEY: str = ""
+    GROQ_API_KEY: str = ""
+    DEEPSEEK_API_KEY: str = ""
+    OPENROUTER_API_KEY: str = ""
 
     # App
     APP_ENV: str = "development"

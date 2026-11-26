@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import shutil
 import tempfile
 import uuid
@@ -44,7 +43,7 @@ def run_analysis(body: AnalysisRequest):
     )
     if existing.data and not body.force:
         row = existing.data[0]
-        result = row["result"]
+        result = _row_to_summary(row)
         return _build_response(row["id"], body.snapshot_id, result)
 
     if existing.data and body.force:
@@ -59,16 +58,8 @@ def run_analysis(body: AnalysisRequest):
         codemap = analyze_repository(repo_dir)
         summary = codemap.to_dict()
 
-        import time
-        summary["analysis_time_seconds"] = summary.get("analysis_time_seconds", 0)
-
         analysis_id = str(uuid.uuid4())
-        row = {
-            "id": analysis_id,
-            "snapshot_id": body.snapshot_id,
-            "status": "completed",
-            "result": summary,
-        }
+        row = _summary_to_row(analysis_id, body.snapshot_id, summary)
         db.table("code_analyses").insert(row).execute()
 
         return _build_response(analysis_id, body.snapshot_id, summary)
@@ -81,7 +72,7 @@ def run_analysis(body: AnalysisRequest):
             "id": analysis_id,
             "snapshot_id": body.snapshot_id,
             "status": "failed",
-            "result": {"error": str(exc)},
+            "error": str(exc),
         }).execute()
         raise HTTPException(status_code=500, detail=f"Analysis failed: {exc}")
     finally:
@@ -106,7 +97,52 @@ def get_analysis(analysis_id: str):
     if data["status"] != "completed":
         raise HTTPException(status_code=400, detail=f"Analysis status: {data['status']}")
 
-    return _build_response(data["id"], data["snapshot_id"], data["result"])
+    return _build_response(data["id"], data["snapshot_id"], _row_to_summary(data))
+
+
+def _summary_to_row(analysis_id: str, snapshot_id: str, summary: dict) -> dict:
+    """Map cartographer summary to code_analyses table columns."""
+    complexity = summary.get("complexity_summary", {})
+    return {
+        "id": analysis_id,
+        "snapshot_id": snapshot_id,
+        "status": "completed",
+        "language_breakdown": summary.get("language_breakdown", {}),
+        "dependency_graph": {
+            "edges": summary.get("dependency_edges", 0),
+            "modules": summary.get("module_count", 0),
+        },
+        "call_graph": {
+            "edges": summary.get("call_graph_edges", 0),
+        },
+        "extension_points": summary.get("extension_points", []),
+        "conventions": summary.get("conventions", {}),
+        "complexity_map": complexity,
+        "test_infrastructure": summary.get("test_infra", {}),
+        "duration_ms": int(summary.get("analysis_time_seconds", 0) * 1000),
+    }
+
+
+def _row_to_summary(row: dict) -> dict:
+    """Reconstruct a cartographer-style summary from DB row columns."""
+    dep_graph = row.get("dependency_graph") or {}
+    call_graph = row.get("call_graph") or {}
+    complexity = row.get("complexity_map") or {}
+    ext_points = row.get("extension_points") or []
+    return {
+        "language_breakdown": row.get("language_breakdown") or {},
+        "total_files": complexity.get("files_analyzed", 0),
+        "total_loc": 0,
+        "module_count": dep_graph.get("modules", 0),
+        "dependency_edges": dep_graph.get("edges", 0),
+        "call_graph_edges": call_graph.get("edges", 0),
+        "extension_point_count": len(ext_points),
+        "extension_points": ext_points,
+        "conventions": row.get("conventions") or {},
+        "test_infra": row.get("test_infrastructure") or {},
+        "complexity_summary": complexity,
+        "analysis_time_seconds": (row.get("duration_ms") or 0) / 1000,
+    }
 
 
 def _build_response(analysis_id: str, snapshot_id: str, result: dict) -> dict:
