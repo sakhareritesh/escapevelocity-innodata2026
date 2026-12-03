@@ -12,6 +12,8 @@
 1. Go to [supabase.com](https://supabase.com) and create a free project
 2. Once the project is ready, go to **SQL Editor** in the dashboard
 3. Paste the contents of `supabase/migrations/001_initial_schema.sql` and click **Run**
+   - To use `ev analyze --push`, also run `backend/sql/cli_tables.sql` (it creates the
+     `cli_projects` and `cli_analyses` tables, which the main migration does not)
 4. Go to **Storage** in the sidebar and create two buckets:
    - `snapshots` (set to **public** for simplicity)
    - `artifacts` (set to **public** for simplicity)
@@ -90,3 +92,15 @@ This starts:
 - Redis on :6379
 
 You still need Supabase running (it's a cloud service, not in Docker).
+
+## Optional: push CLI analyses to the dashboard
+
+```bash
+ev login --url http://localhost:8000 --token <token>   # the backend URL, not the frontend
+ev analyze ./click --push
+```
+
+The token must be one the backend accepts (`_VALID_TOKENS` in `backend/app/api/cli.py`).
+
+If something fails, see [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md#web-dashboard-and-ev-analyze---push).
+The full REST API is documented in [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md).

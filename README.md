@@ -13,6 +13,7 @@ Submitted configuration: **pallets/click 8.5.1**, base commit `cf19179e8e2fd54c6
 | Sample outputs (5 task packages) | `harbor_output/task-*` |
 | Validation evidence | `harbor_output/VALIDATION.md` (Harbor nop/oracle), `harbor_output/GENERATION_REPORT.md` (calibration, repairs, rejected candidates, mutation testing, cost) |
 | Technical explanation | [`TECHNICAL.md`](TECHNICAL.md) |
+| CLI / API references, troubleshooting | [`docs/`](docs/) (see [Documentation](#documentation)) |
 
 ---
 
@@ -109,6 +110,19 @@ harbor run -p harbor_output/task-01-<slug> -a oracle -k 1 -o ./oracle_out --no-d
 Useful `ev generate` options: `--tasks 5`, `--budget 0.45` (USD cap), `--oversample 3` (spare candidates),
 `--workers 3` (tasks built in parallel), `--work-dir <dir>` (keep candidate packages),
 `--skip-validation` (specs only, no Docker).
+
+Every command and option, with defaults: [`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md).
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [`TECHNICAL.md`](TECHNICAL.md) | Design decisions, task-variation strategy, assumptions, models, run log |
+| [`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md) | Every `ev` command and option, API key resolution, outputs |
+| [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Common errors and fixes: API keys, base commit, budget stops, Docker, Harbor, Windows |
+| [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) | REST API of the optional dashboard backend |
+| [`SETUP.md`](SETUP.md) | Setting up the optional web dashboard (Supabase, backend, frontend) |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Development setup, how to check a change, rules that keep the submission valid |
 
 ## Models and tools
 
