@@ -47,7 +47,7 @@ def score_tests(
     }
     tests_json = json.dumps(tests_summary, indent=2, default=str)
 
-    return client.complete_structured(
+    result = client.complete_structured(
         system=TEST_SCORER_SYSTEM,
         user_message=TEST_SCORER_USER.format(
             spec_json=spec_json,
@@ -58,3 +58,9 @@ def score_tests(
         tool_name="score_tests",
         cache_system=False,
     )
+
+    if isinstance(result, list):
+        result = result[0] if result and isinstance(result[0], dict) else {}
+    if not isinstance(result, dict):
+        result = {"overall_score": 0, "passed": False, "feedback": str(result), "scores": {}}
+    return result

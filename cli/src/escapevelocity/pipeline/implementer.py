@@ -1,78 +1,68 @@
-"""Implementer Agent -- generates reference implementations from task specs."""
+"""Implementer Agent: writes the reference solution as search/replace edits
+against the real source code."""
 
 from __future__ import annotations
 
-from .architect import build_codebase_context
-from .claude_client import ClaudeClient
+from escapevelocity.patching import EditResult, apply_edits
+
+from .budget import structured_call
 from .prompts import (
+    EDIT_RULES,
     IMPLEMENTER_OUTPUT_SCHEMA,
+    IMPLEMENTER_RETRY_SUFFIX,
     IMPLEMENTER_SYSTEM,
     IMPLEMENTER_USER,
 )
+from .source_context import task_source_context
+from .specs import render_spec
+
+MAX_OUTPUT_TOKENS = 6000
 
 
-def _format_requirements(spec: dict) -> str:
-    lines = []
-    for req in spec.get("requirements", []):
-        priority = req.get("priority", "must").upper()
-        lines.append(f"[{priority}] {req.get('id', '?')}: {req.get('description', '')}")
-    return "\n".join(lines) or "(none)"
+def implementer_prompts(task: dict, repo_path: str, repo_notes: str) -> tuple[str, str]:
+    system = IMPLEMENTER_SYSTEM.format(edit_rules=EDIT_RULES, repo_notes=repo_notes)
+    user = IMPLEMENTER_USER.format(
+        spec_text=render_spec(task),
+        source_context=task_source_context(repo_path, task, budget=420),
+    )
+    return system, user
 
 
-def _format_list(items: list) -> str:
-    if not items:
-        return "(none)"
-    return "\n".join(f"- {item}" for item in items)
-
-
-def _format_conventions(spec: dict) -> str:
-    conv = spec.get("conventions", {})
-    if not conv:
-        return "(follow existing codebase patterns)"
-    parts = []
-    if conv.get("naming"):
-        parts.append(f"Naming: {conv['naming']}")
-    if conv.get("style"):
-        parts.append(f"Style: {conv['style']}")
-    if conv.get("patterns"):
-        parts.append(f"Patterns: {conv['patterns']}")
-    return "\n".join(parts) or "(follow existing codebase patterns)"
+def syntax_errors(files: dict[str, str]) -> list[str]:
+    errors = []
+    for path, content in files.items():
+        if not path.endswith(".py"):
+            continue
+        try:
+            compile(content, path, "exec")
+        except SyntaxError as exc:
+            errors.append(f"{path}:{exc.lineno}: SyntaxError: {exc.msg}")
+    return errors
 
 
 def generate_implementation(
-    spec: dict,
-    analysis: dict,
-    client: ClaudeClient,
-) -> dict:
-    """Generate a reference implementation for a validated task specification.
+    task: dict,
+    repo_path: str,
+    client,
+    repo_notes: str = "",
+    previous_errors: list[str] | None = None,
+    guard=None,
+    label: str = "implementer",
+) -> tuple[dict, EditResult]:
+    """Ask the model for edits and apply them in memory.
 
-    Returns a dict with: files, implementation_notes, requirements_addressed.
+    Returns the raw model output and the applied result (``result.files`` maps
+    each touched path to its new content; ``result.errors`` lists edits that
+    could not be applied or files that no longer compile).
     """
+    system, user = implementer_prompts(task, repo_path, repo_notes)
+    if previous_errors:
+        user += IMPLEMENTER_RETRY_SUFFIX.format(errors="\n".join(f"- {e}" for e in previous_errors))
 
-    context = build_codebase_context(analysis)
-    system = IMPLEMENTER_SYSTEM.format(codebase_context=context)
-
-    user = IMPLEMENTER_USER.format(
-        title=spec.get("title", "Untitled"),
-        summary=spec.get("summary", ""),
-        target_file=spec.get("target_file", ""),
-        target_name=spec.get("target_name", ""),
-        difficulty=spec.get("difficulty", "medium"),
-        extension_type=spec.get("extension_type", ""),
-        requirements_text=_format_requirements(spec),
-        acceptance_text=_format_list(spec.get("acceptance_criteria", [])),
-        edge_cases_text=_format_list(spec.get("edge_cases", [])),
-        constraints_text=_format_list(spec.get("constraints", [])),
-        conventions_text=_format_conventions(spec),
+    out = structured_call(
+        client, system=system, user=user, schema=IMPLEMENTER_OUTPUT_SCHEMA,
+        tool_name="write_solution", max_tokens=MAX_OUTPUT_TOKENS, guard=guard, label=label,
     )
-
-    result = client.complete_structured(
-        system=system,
-        user_message=user,
-        output_schema=IMPLEMENTER_OUTPUT_SCHEMA,
-        tool_name="generate_implementation",
-        cache_system=True,
-        max_tokens=8192,
-    )
-
-    return result
+    result = apply_edits(repo_path, out.get("edits") or [], out.get("new_files") or [])
+    result.errors.extend(syntax_errors(result.files))
+    return out, result

@@ -1,4 +1,4 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8002";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -165,6 +165,172 @@ export async function runAnalysis(
 
 export async function getAnalysis(analysisId: string): Promise<Analysis> {
   return request<Analysis>(`/api/v1/analyses/${analysisId}`);
+}
+
+// ── Pipeline API ─────────────────────────────────────────────
+
+export interface PipelineEvent {
+  stage: string;
+  status: string;
+  message: string;
+  progress: number;
+  result?: PipelineResult;
+}
+
+export interface GateInfo {
+  gate: string;
+  gate_number: number;
+  passed: boolean;
+  duration_ms: number;
+  output: string;
+  details: Record<string, unknown>;
+}
+
+export interface ValidationInfo {
+  certified: boolean;
+  skipped: boolean;
+  skip_reason: string;
+  total_duration_ms: number;
+  gates: GateInfo[];
+}
+
+export interface TaskPackage {
+  title: string;
+  summary: string;
+  difficulty: string;
+  target_file: string;
+  target_name: string;
+  extension_type: string;
+  estimated_loc: number;
+  skills_tested: string[];
+  requirements: { id: string; description: string; priority: string }[];
+  acceptance_criteria: string[];
+  quality_score: {
+    overall_score: number;
+    passed: boolean;
+    feedback?: string;
+  };
+  implementation: {
+    files: { path: string; content: string; action: string; description?: string }[];
+    implementation_notes?: string;
+  };
+  tests: {
+    feature_tests: { path: string; content: string; description?: string }[];
+    regression_tests: { path: string; content: string; description?: string }[];
+    test_quality_score?: { overall_score: number; passed: boolean };
+    coverage_summary?: Record<string, number>;
+  };
+  validation?: ValidationInfo;
+}
+
+export interface PipelineResult {
+  tasks: TaskPackage[];
+  token_usage: {
+    input_tokens: number;
+    output_tokens: number;
+    estimated_cost_usd: number;
+  };
+  total_time: number;
+  stages: Record<string, Record<string, unknown>>;
+}
+
+export interface ProviderInfo {
+  id: string;
+  name: string;
+  configured: boolean;
+  default_model: string;
+}
+
+export async function listProviders(): Promise<{
+  providers: ProviderInfo[];
+  active_provider: string;
+}> {
+  return request("/api/v1/pipelines/providers");
+}
+
+export function generateTasksSSE(
+  analysis: Analysis,
+  snapshotId: string,
+  numTasks: number = 5,
+  onEvent: (event: PipelineEvent) => void,
+  onComplete: (result: PipelineResult) => void,
+  onError: (error: string) => void,
+  provider?: string,
+): AbortController {
+  const controller = new AbortController();
+
+  fetch(`${API_BASE}/api/v1/pipelines/generate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      analysis: {
+        language_breakdown: analysis.language_breakdown,
+        total_files: analysis.total_files,
+        total_loc: analysis.total_loc,
+        module_count: analysis.module_count,
+        dependency_edges: analysis.dependency_edges,
+        call_graph_edges: analysis.call_graph_edges,
+        extension_point_count: analysis.extension_point_count,
+        extension_points: analysis.extension_points,
+        conventions: analysis.conventions,
+        test_infra: analysis.test_infra,
+        complexity_summary: analysis.complexity_summary,
+      },
+      num_tasks: numTasks,
+      snapshot_id: snapshotId,
+      run_validation: true,
+      ...(provider ? { provider } : {}),
+    }),
+    signal: controller.signal,
+  })
+    .then(async (res) => {
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({ detail: res.statusText }));
+        onError(body.detail || `Request failed: ${res.status}`);
+        return;
+      }
+
+      const reader = res.body?.getReader();
+      if (!reader) {
+        onError("No response stream");
+        return;
+      }
+
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const data = JSON.parse(line.slice(6));
+            if (data.stage === "complete" && data.result) {
+              onComplete(data.result);
+            } else if (data.stage === "error") {
+              onError(data.message || "Pipeline failed");
+            } else {
+              onEvent(data);
+            }
+          } catch {
+            // skip malformed JSON
+          }
+        }
+      }
+    })
+    .catch((err) => {
+      if (err.name !== "AbortError") {
+        onError(err.message || "Connection failed");
+      }
+    });
+
+  return controller;
 }
 
 // ── Health ────────────────────────────────────────────────────

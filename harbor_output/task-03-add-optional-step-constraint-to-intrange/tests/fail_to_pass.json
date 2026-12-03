@@ -1,0 +1,14 @@
+[
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_accepts_on_grid_values_from_min",
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_base_zero_when_min_none",
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_clamp_then_step_check",
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_edge_cases_negative_and_max",
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_failure_reported_through_cli",
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_info_dict_and_repr",
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_invalid_construction_raises",
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_message_exact_with_min",
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_message_exact_without_min",
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_open_bound_message_takes_precedence",
+  "tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_string_input_converted_then_checked",
+  "tests/test_info_dict.py::test_parameter[IntRange ParamType]"
+]

@@ -2,15 +2,15 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    # Supabase
-    SUPABASE_URL: str
-    SUPABASE_SERVICE_KEY: str
+    # Supabase (optional — only needed for the web UI, not for CLI/Harbor)
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_KEY: str = ""
 
     # Redis (for ARQ task queue)
     REDIS_URL: str = "redis://localhost:6379/0"
 
     # LLM — provider selection
-    LLM_PROVIDER: str = "claude"
+    LLM_PROVIDER: str = ""
     LLM_SCORER_PROVIDER: str = ""
     LLM_MODEL: str = ""
     LLM_SCORER_MODEL: str = ""

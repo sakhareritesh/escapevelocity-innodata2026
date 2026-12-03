@@ -1,0 +1,189 @@
+{
+  "repository": "click",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "models": {
+    "claude-haiku-5-5": {
+      "input_tokens": 102856,
+      "output_tokens": 38452,
+      "cost_usd": 0.0285,
+      "calls": 21,
+      "role": "Architect + Specifier + Scorer + Tester"
+    },
+    "claude-sonnet-5-5": {
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "calls": 0,
+      "role": "Implementer + Repair"
+    }
+  },
+  "cost_usd": 0.0285,
+  "cost_limit_usd": 0.45,
+  "total_time_seconds": 61.1,
+  "stages": {
+    "architect": {
+      "time": 11.7,
+      "candidates": 12,
+      "upstream_check": {
+        "checked": true,
+        "ref": "origin/main",
+        "ref_sha": "08b803cf32ceb2ae6a772c62d5da42757a897d44",
+        "ref_date": "2026-11-16T09:03:40-08:00",
+        "commits_after_base": 28
+      }
+    },
+    "mmr": {
+      "time": 0.0,
+      "selected": 8
+    },
+    "specifier": {
+      "time": 46.9,
+      "specs": 8
+    },
+    "scorer": {
+      "validated": 8,
+      "passed": 7
+    },
+    "docker": {
+      "time": 0.3,
+      "image": "escapevelocity/click:cf19179e8e2f-9a0f3f3f"
+    },
+    "build": {
+      "time": 1.3,
+      "built": 7,
+      "valid": 0,
+      "repairs": 0,
+      "work_dir": "D:\\innodata-escapevelocity\\ev_work"
+    }
+  },
+  "candidates": [
+    {
+      "title": "Add max-length truncation option to Choice invalid-value error messages",
+      "difficulty": "easy",
+      "target": "src/click/types.py:Choice.convert",
+      "spec_quality": 0.855,
+      "built": true,
+      "valid": false,
+      "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevFfYLiuQHJTnu8Crk'}",
+      "repairs": 0,
+      "calibration_attempts": [],
+      "fail_to_pass": 0,
+      "pass_to_pass": 0,
+      "mutation": null,
+      "mutants": [],
+      "harbor_dir": null
+    },
+    {
+      "title": "Add max_lines line-limit to echo_via_pager",
+      "difficulty": "medium",
+      "target": "src/click/termui.py:echo_via_pager",
+      "spec_quality": 0.853,
+      "built": true,
+      "valid": false,
+      "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevFfnyyw9VBpxShhi3'}",
+      "repairs": 0,
+      "calibration_attempts": [],
+      "fail_to_pass": 0,
+      "pass_to_pass": 0,
+      "mutation": null,
+      "mutants": [],
+      "harbor_dir": null
+    },
+    {
+      "title": "Tuple.convert: report failing element index in BadParameter",
+      "difficulty": "medium",
+      "target": "src/click/types.py:Tuple.convert",
+      "spec_quality": 0.845,
+      "built": true,
+      "valid": false,
+      "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevFmzfE51dfDYt8Am7'}",
+      "repairs": 0,
+      "calibration_attempts": [],
+      "fail_to_pass": 0,
+      "pass_to_pass": 0,
+      "mutation": null,
+      "mutants": [],
+      "harbor_dir": null
+    },
+    {
+      "title": "Add ParamType name-based registry lookup in convert_type",
+      "difficulty": "medium",
+      "target": "src/click/types.py:convert_type",
+      "spec_quality": 0.843,
+      "built": true,
+      "valid": false,
+      "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevKHLL3NThdHFHUhe2'}",
+      "repairs": 0,
+      "calibration_attempts": [],
+      "fail_to_pass": 0,
+      "pass_to_pass": 0,
+      "mutation": null,
+      "mutants": [],
+      "harbor_dir": null
+    },
+    {
+      "title": "Add only_keys allow-list filter to Context.invoke keyword forwarding",
+      "difficulty": "medium",
+      "target": "src/click/core.py:Context.invoke",
+      "spec_quality": 0.83,
+      "built": true,
+      "valid": false,
+      "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevHatdYVYTDsj8NYET'}",
+      "repairs": 0,
+      "calibration_attempts": [],
+      "fail_to_pass": 0,
+      "pass_to_pass": 0,
+      "mutation": null,
+      "mutants": [],
+      "harbor_dir": null
+    },
+    {
+      "title": "Group.result_callback: accept a list of transformer callables applied in order before the final callback",
+      "difficulty": "medium",
+      "target": "src/click/core.py:Group.result_callback",
+      "spec_quality": 0.75,
+      "built": true,
+      "valid": false,
+      "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevHe7Ud92M4RNvJYNg'}",
+      "repairs": 0,
+      "calibration_attempts": [],
+      "fail_to_pass": 0,
+      "pass_to_pass": 0,
+      "mutation": null,
+      "mutants": [],
+      "harbor_dir": null
+    },
+    {
+      "title": "Add range-clamping mode to IntRange",
+      "difficulty": "easy",
+      "target": "src/click/types.py:_NumberRangeBase.convert",
+      "spec_quality": 0.7,
+      "built": true,
+      "valid": false,
+      "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevKHaFiNHNER6SPP2C'}",
+      "repairs": 0,
+      "calibration_attempts": [],
+      "fail_to_pass": 0,
+      "pass_to_pass": 0,
+      "mutation": null,
+      "mutants": [],
+      "harbor_dir": null
+    },
+    {
+      "title": "Add shell_quoting option to split_arg_string preserving backslash escapes in single quotes",
+      "difficulty": "hard",
+      "target": "src/click/shell_completion.py:split_arg_string",
+      "spec_quality": 0.547,
+      "built": false,
+      "valid": false,
+      "reason": "not built (enough tasks were already proven)",
+      "repairs": 0,
+      "calibration_attempts": [],
+      "fail_to_pass": 0,
+      "pass_to_pass": 0,
+      "mutation": null,
+      "mutants": [],
+      "harbor_dir": null
+    }
+  ]
+}

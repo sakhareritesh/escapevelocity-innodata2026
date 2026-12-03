@@ -101,4 +101,8 @@ def generate_tests(
         max_tokens=8192,
     )
 
+    if isinstance(result, str):
+        return {"feature_tests": [], "regression_tests": [], "test_notes": result, "coverage_summary": {}}
+    if not isinstance(result, dict):
+        return {"feature_tests": [], "regression_tests": [], "test_notes": str(result), "coverage_summary": {}}
     return result

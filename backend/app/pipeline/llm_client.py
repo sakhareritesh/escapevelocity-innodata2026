@@ -143,7 +143,7 @@ class GroqClient(BaseLLMClient):
 
     provider = "groq"
 
-    def __init__(self, api_key: str, model: str = "llama-3.3-70b-versatile"):
+    def __init__(self, api_key: str, model: str = "qwen/qwen3.8-27b"):
         super().__init__()
         try:
             from groq import Groq
@@ -167,11 +167,15 @@ class GroqClient(BaseLLMClient):
         cache_system: bool = True,
         max_tokens: int = 4096,
     ) -> dict:
+        sys_msg = system
+        if "json" not in sys_msg.lower():
+            sys_msg += "\n\nRespond with valid JSON only."
+
         def _call():
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": system},
+                    {"role": "system", "content": sys_msg},
                     {"role": "user", "content": user_message},
                 ],
                 max_tokens=max_tokens,
@@ -248,11 +252,15 @@ class OpenAICompatibleClient(BaseLLMClient):
         cache_system: bool = True,
         max_tokens: int = 4096,
     ) -> dict:
+        sys_msg = system
+        if "json" not in sys_msg.lower():
+            sys_msg += "\n\nRespond with valid JSON only."
+
         def _call():
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": system},
+                    {"role": "system", "content": sys_msg},
                     {"role": "user", "content": user_message},
                 ],
                 max_tokens=max_tokens,
@@ -294,8 +302,14 @@ def _strip_unsupported_keys(schema: dict) -> dict:
     return out
 
 
-def _coerce_to_schema(result: dict, schema: dict) -> dict:
+def _coerce_to_schema(result, schema: dict) -> dict:
     """Best-effort coercion for JSON-mode responses that may nest output under a key."""
+    if isinstance(result, list):
+        props = schema.get("properties", {})
+        for key, prop in props.items():
+            if prop.get("type") == "array":
+                return {key: result}
+        return {"items": result}
     if not isinstance(result, dict):
         return result
     required = set(schema.get("required", []))
@@ -303,6 +317,10 @@ def _coerce_to_schema(result: dict, schema: dict) -> dict:
         for v in result.values():
             if isinstance(v, dict) and required.intersection(v.keys()):
                 return v
+            if isinstance(v, list) and len(result) == 1:
+                for key, prop in schema.get("properties", {}).items():
+                    if prop.get("type") == "array":
+                        return {key: v}
     return result
 
 
@@ -338,7 +356,7 @@ def create_client(
         return GeminiClient(api_key=api_key, model=model or "gemini-2.5-flash")
 
     elif resolved == "groq":
-        return GroqClient(api_key=api_key, model=model or "llama-3.3-70b-versatile")
+        return GroqClient(api_key=api_key, model=model or "qwen/qwen3.8-27b")
 
     elif resolved == "deepseek":
         return OpenAICompatibleClient(

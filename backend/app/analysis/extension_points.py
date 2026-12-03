@@ -25,7 +25,7 @@ from app.analysis.models import (
 )
 
 
-# ── Extension Type Classification ────────────────────────────────
+
 
 _ROUTE_DECORATORS = {
     "route", "get", "post", "put", "delete", "patch", "head", "options",
@@ -284,7 +284,7 @@ def compute_extension_score(
     )
 
 
-# ── Detection ────────────────────────────────────────────────────
+
 
 def _is_extensible(node: ASTNode, codebase_type: str) -> bool:
     """Check if a node is a valid extension point candidate."""

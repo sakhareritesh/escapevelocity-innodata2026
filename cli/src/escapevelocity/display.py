@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
@@ -300,8 +301,9 @@ _STAGE_ICONS = {
     "mmr": "[bold magenta]>[/bold magenta]",
     "specifier": "[bold green]>[/bold green]",
     "scorer": "[bold yellow]>[/bold yellow]",
-    "implementer": "[bold blue]>[/bold blue]",
-    "tester": "[bold green]>[/bold green]",
+    "docker": "[bold blue]>[/bold blue]",
+    "build": "[bold red]>[/bold red]",
+    "budget": "[bold red]![/bold red]",
 }
 
 _STAGE_LABELS = {
@@ -309,8 +311,21 @@ _STAGE_LABELS = {
     "mmr": "MMR Diversity",
     "specifier": "Specifier Agent",
     "scorer": "Quality Scorer",
-    "implementer": "Implementer Agent",
-    "tester": "Tester Agent",
+    "docker": "Docker Environment",
+    "build": "Build + Prove (Implementer, Tester, Docker, Repair, Mutation)",
+    "budget": "Budget Guard",
+    "resume": "Resume Saved Run",
+}
+
+_SHORT_LABELS = {
+    "architect": "Architect",
+    "mmr": "MMR diversity",
+    "specifier": "Specifier",
+    "scorer": "Quality scorer",
+    "docker": "Docker image",
+    "build": "Build + prove",
+    "resume": "Resumed run",
+    "recheck": "Re-proof",
 }
 
 
@@ -321,11 +336,32 @@ def print_pipeline_banner() -> None:
     banner.append("E S C A P E  V E L O C I T Y", style="bold white")
     banner.append("       |\n", style="bold cyan")
     banner.append("  |          ", style="bold cyan")
-    banner.append("Task Generation Pipeline", style="dim white")
-    banner.append("          |\n", style="bold cyan")
+    banner.append("Coding Task Factory", style="dim white")
+    banner.append("               |\n", style="bold cyan")
     banner.append("  +-------------------------------------------+", style="bold cyan")
     console.print(banner)
     console.print()
+
+
+def _build_line(message: str) -> str:
+    """Colour a builder log line such as 'T2 calibration: F2P 7/8 ...'."""
+    message = escape(message)
+    label, _, rest = message.partition(" ")
+    if not (label.startswith("T") and label[1:].isdigit()):
+        return f"     [dim]->[/dim] {message}"
+    tag = f"[bold cyan]{label}[/bold cyan]"
+    if rest.startswith("PASSED") or rest.startswith("VALID"):
+        return f"     {tag} [bold green]{rest}[/bold green]"
+    if rest.startswith("FAILED"):
+        return f"     {tag} [bold yellow]{rest}[/bold yellow]"
+    if rest.startswith("Repair"):
+        return f"     {tag} [magenta]{rest}[/magenta]"
+    if rest.startswith("calibration:"):
+        color = "green" if rest.endswith("VALID") else "yellow"
+        return f"     {tag} [{color}]{rest}[/{color}]"
+    if rest.startswith(("Docker", "Mutation", "mutation")):
+        return f"     {tag} [blue]{rest}[/blue]"
+    return f"     {tag} [dim]{rest}[/dim]"
 
 
 def print_pipeline_event(event) -> None:
@@ -334,120 +370,91 @@ def print_pipeline_event(event) -> None:
 
     if event.status == "started":
         console.print(f"  {icon} [bold]{label}[/bold]")
-        console.print(f"     [dim]-> {event.message}[/dim]")
+        console.print(f"     [dim]-> {escape(event.message)}[/dim]")
     elif event.status == "progress":
-        if "PASSED" in event.message:
-            console.print(f"     [green][OK][/green] {event.message}")
-        elif "FAILED" in event.message:
-            console.print(f"     [yellow][X][/yellow] {event.message}")
+        msg = event.message if event.stage == "build" else escape(event.message)
+        if event.stage == "build":
+            console.print(_build_line(msg))
+        elif msg.startswith("PASSED"):
+            console.print(f"     [green][OK][/green] {msg}")
+        elif msg.startswith("FAILED"):
+            console.print(f"     [yellow][X][/yellow] {msg}")
         else:
-            console.print(f"     [dim]-> {event.message}[/dim]")
+            console.print(f"     [dim]->[/dim] {msg}")
     elif event.status == "completed":
-        console.print(f"     [bold green][OK][/bold green] {event.message}")
+        console.print(f"     [bold green][OK][/bold green] {escape(event.message)}")
         console.print()
     elif event.status == "error":
-        console.print(f"     [bold red][X][/bold red] {event.message}")
+        console.print(f"     [bold red][X][/bold red] {escape(event.message)}")
 
 
 def print_task_package(task: dict, index: int) -> None:
     title = task.get("title", "Untitled")
-    difficulty = task.get("difficulty", "?")
+    difficulty = str(task.get("difficulty", "?"))
     target = task.get("target_file", "?")
     target_name = task.get("target_name", "")
-    ext_type = task.get("extension_type", "").replace("_", " ")
+    quality = task.get("quality_score", {}) or {}
+    harbor = task.get("harbor", {}) or {}
+    valid = bool(harbor.get("valid"))
+
+    diff_color = {"easy": "green", "medium": "yellow", "hard": "red"}.get(difficulty, "white")
+
+    t = Table(show_header=False, box=None, padding=(0, 2))
+    t.add_column(style="bold cyan", width=14)
+    t.add_column()
+
+    t.add_row("Title", f"[bold white]{escape(str(title))}[/bold white]")
+    t.add_row("Difficulty", f"[{diff_color}]{difficulty}[/{diff_color}]")
+    t.add_row("Target", escape(f"{target}:{target_name}" if target_name else str(target)))
+    t.add_row("Spec quality", f"{quality.get('overall_score', 0):.2f}")
     summary = task.get("summary", "")
-    est_loc = task.get("estimated_loc", 0)
-    quality = task.get("quality_score", {})
-    overall = quality.get("overall_score", 0)
-    passed = quality.get("passed", False)
-
-    diff_colors = {"easy": "green", "medium": "yellow", "hard": "red"}
-    diff_color = diff_colors.get(difficulty, "white")
-    pass_badge = "[bold green]PASSED[/bold green]" if passed else "[bold yellow]LOW SCORE[/bold yellow]"
-
-    header = Table(show_header=False, box=None, padding=(0, 2))
-    header.add_column(style="bold cyan", width=14)
-    header.add_column()
-
-    header.add_row("Title", f"[bold white]{title}[/bold white]")
-    header.add_row("Difficulty", f"[{diff_color}]{difficulty}[/{diff_color}]")
-    header.add_row("Type", ext_type)
-    header.add_row("Target", f"{target}:{target_name}" if target_name else target)
-    header.add_row("Est. LOC", str(est_loc))
-    header.add_row("Quality", f"{overall:.2f}  {pass_badge}")
     if summary:
-        header.add_row("Summary", summary[:120])
+        t.add_row("Feature", escape(summary[:160]))
 
-    reqs = task.get("requirements", [])
-    if reqs:
-        header.add_row("", "")
-        header.add_row("[dim]Requirements[/dim]", "")
-        for req in reqs[:6]:
-            priority = req.get("priority", "must")
-            p_style = {"must": "red", "should": "yellow", "could": "dim"}.get(priority, "white")
-            header.add_row(
-                f"  [{p_style}]{req.get('id', '?')}[/{p_style}]",
-                req.get("description", "")[:100],
-            )
+    reqs = task.get("requirements", []) or []
+    for req in reqs[:5]:
+        if isinstance(req, dict):
+            prio = req.get("priority", "must")
+            color = {"must": "red", "should": "yellow"}.get(prio, "dim")
+            t.add_row(f"  [{color}]{escape(str(req.get('id', '?')))}[/{color}]", escape(str(req.get("description", ""))[:110]))
+    if len(reqs) > 5:
+        t.add_row("", f"[dim]... {len(reqs) - 5} more requirements[/dim]")
 
-    ac = task.get("acceptance_criteria", [])
-    if ac:
-        header.add_row("", "")
-        header.add_row("[dim]Acceptance[/dim]", "")
-        for criterion in ac[:5]:
-            header.add_row("", f"  [green][OK][/green] {criterion[:100]}")
+    impl = task.get("implementation", {}) or {}
+    stats = harbor.get("patch_stats") or {}
+    if impl.get("files"):
+        t.add_row("", "")
+        files = ", ".join(f["path"] for f in impl["files"][:4])
+        delta = f"  [green]+{stats.get('added', 0)}[/green] [red]-{stats.get('removed', 0)}[/red]" if stats else ""
+        t.add_row("Solution", f"{files}{delta}")
 
-    skills = task.get("skills_tested", [])
-    if skills:
-        header.add_row("Skills", ", ".join(skills))
+    tests = task.get("tests", {}) or {}
+    ft = tests.get("feature_tests", []) or []
+    if ft:
+        n = ft[0]["content"].count("\ndef test_") + ft[0]["content"].startswith("def test_")
+        t.add_row("Hidden tests", f"{ft[0]['path']}  ({n} tests)")
 
-    impl = task.get("implementation", {})
-    impl_files = impl.get("files", [])
-    if impl_files:
-        header.add_row("", "")
-        header.add_row("[dim]Implementation[/dim]", f"{len(impl_files)} file(s)")
-        for f in impl_files[:5]:
-            action = f.get("action", "modify").upper()
-            fpath = f.get("path", "?")
-            fdesc = f.get("description", "")[:60]
-            loc = f.get("content", "").count("\n") + 1
-            a_color = "green" if action == "CREATE" else "yellow"
-            header.add_row(
-                "",
-                f"  [{a_color}][{action}][/{a_color}] {fpath} ({loc} LOC) -- {fdesc}",
-            )
-
-    tests = task.get("tests", {})
-    ft = tests.get("feature_tests", [])
-    rt = tests.get("regression_tests", [])
-    if ft or rt:
-        header.add_row("", "")
-        header.add_row("[dim]Tests[/dim]", f"{len(ft)} feature, {len(rt)} regression")
-        for t in ft[:3]:
-            header.add_row("", f"  [green][OK][/green] {t.get('path', '?')} -- {t.get('description', '')[:60]}")
-        for t in rt[:2]:
-            header.add_row("", f"  [blue][OK][/blue] {t.get('path', '?')} -- {t.get('description', '')[:60]}")
-
-    cov = tests.get("coverage_summary", {})
-    if cov:
-        header.add_row(
-            "Coverage",
-            f"Reqs: {cov.get('requirements_covered', 0)}, "
-            f"Edge cases: {cov.get('edge_cases_covered', 0)}, "
-            f"Tests: {cov.get('feature_test_count', 0)}+{cov.get('regression_test_count', 0)}",
-        )
-
-    tqs = tests.get("test_quality_score", {})
-    if tqs:
-        tq_score = tqs.get("overall_score", 0)
-        tq_passed = tqs.get("passed", False)
-        tq_badge = "[bold green]PASSED[/bold green]" if tq_passed else "[bold yellow]LOW[/bold yellow]"
-        header.add_row("Test Quality", f"{tq_score:.2f}  {tq_badge}")
+    if harbor:
+        t.add_row("", "")
+        if valid:
+            f2p = len(harbor.get("fail_to_pass", []))
+            p2p = len(harbor.get("pass_to_pass", []))
+            t.add_row("Docker proof",
+                      f"[bold green]VALID[/bold green]  FAIL_TO_PASS [bold]{f2p}[/bold]  "
+                      f"PASS_TO_PASS [bold]{p2p}[/bold]  repairs {harbor.get('repairs', 0)}")
+            m = harbor.get("mutation") or {}
+            if m.get("total"):
+                t.add_row("Mutation", f"{m['killed']}/{m['total']} mutants killed  "
+                                      f"(score {m.get('score', 0):.2f})")
+        else:
+            t.add_row("Docker proof", f"[bold yellow]REJECTED[/bold yellow]  {escape(harbor.get('reason', '')[:120])}")
+    if task.get("harbor_dir"):
+        t.add_row("Package", f"[dim]{task['harbor_dir']}[/dim]")
 
     console.print(Panel(
-        header,
+        t,
         title=f"[bold]Task {index + 1}",
-        border_style="green" if passed else "yellow",
+        border_style="green" if valid else "yellow",
         padding=(0, 1),
     ))
     console.print()
@@ -457,87 +464,110 @@ def print_pipeline_summary(result) -> None:
     tasks = result.tasks
     usage = result.token_usage
     stages = result.stages
-    passed = sum(1 for t in tasks if t.get("quality_score", {}).get("passed", False))
+    built = stages.get("build", {}).get("built", 0)
+    limit = usage.get("cost_limit_usd", 0)
 
     grid = Table(show_header=False, box=None, padding=(0, 3), expand=True)
-    grid.add_column(ratio=1)
-    grid.add_column(ratio=1)
-    grid.add_column(ratio=1)
-    grid.add_column(ratio=1)
+    for _ in range(4):
+        grid.add_column(ratio=1)
 
     def stat(label: str, value, color: str = "white") -> Text:
-        t = Text()
-        t.append(f"{value}\n", style=f"bold {color}")
-        t.append(label, style="dim")
-        return t
+        txt = Text()
+        txt.append(f"{value}\n", style=f"bold {color}")
+        txt.append(label, style="dim")
+        return txt
 
     grid.add_row(
-        stat("Tasks Generated", len(tasks), "cyan"),
-        stat("Quality Passed", f"{passed}/{len(tasks)}", "green"),
-        stat("Total Time", f"{result.total_time:.1f}s", "yellow"),
-        stat("Est. Cost", f"${usage.get('estimated_cost_usd', 0):.4f}", "magenta"),
+        stat("Tasks proven in Docker", len(tasks), "green"),
+        stat("Candidates built", built or len(result.candidates), "cyan"),
+        stat("Total time", f"{result.total_time / 60:.1f} min", "yellow"),
+        stat(f"API cost (cap ${limit:.2f})" if limit else "API cost",
+             f"${usage.get('estimated_cost_usd', 0):.4f}", "magenta"),
     )
     grid.add_row(
-        stat("Input Tokens", f"{usage.get('input_tokens', 0):,}", "blue"),
-        stat("Output Tokens", f"{usage.get('output_tokens', 0):,}", "cyan"),
-        stat("Cache Reads", f"{usage.get('cache_read_tokens', 0):,}", "green"),
-        stat("Cache Writes", f"{usage.get('cache_creation_tokens', 0):,}", "yellow"),
+        stat("Input tokens", f"{usage.get('input_tokens', 0):,}", "blue"),
+        stat("Output tokens", f"{usage.get('output_tokens', 0):,}", "cyan"),
+        stat("Cache reads", f"{usage.get('cache_read_tokens', 0):,}", "green"),
+        stat("Repairs", stages.get("build", {}).get("repairs", 0), "yellow"),
     )
-
     console.print(Panel(grid, title="[bold]Pipeline Summary", border_style="cyan", padding=(0, 1)))
     console.print()
 
-    stage_table = Table(show_header=True, header_style="bold", box=None, padding=(0, 2))
-    stage_table.add_column("Stage", min_width=16)
-    stage_table.add_column("Time", justify="right", width=8)
-    stage_table.add_column("Result", min_width=20)
-
-    for sname, sdata in stages.items():
-        label = _STAGE_LABELS.get(sname, sname)
-        t = f"{sdata.get('time', 0):.1f}s"
-        if sname == "architect":
-            detail = f"{sdata.get('candidates', 0)} candidates"
-        elif sname == "mmr":
-            detail = f"{sdata.get('selected', 0)} selected"
-        elif sname == "specifier":
-            detail = f"{sdata.get('specs', 0)} specifications"
-        elif sname == "scorer":
-            detail = f"{sdata.get('validated', 0)} validated, {sdata.get('passed', 0)} passed"
-        elif sname == "implementer":
-            detail = f"{sdata.get('implemented', 0)} implementations"
-        elif sname == "tester":
-            detail = (f"{sdata.get('tested', 0)} test suites, "
-                      f"{sdata.get('passed_sufficiency', 0)} passed, "
-                      f"{sdata.get('refinements', 0)} refinements")
+    st = Table(show_header=True, header_style="bold", box=None, padding=(0, 2))
+    st.add_column("Stage", min_width=16)
+    st.add_column("Time", justify="right", width=8)
+    st.add_column("Result", min_width=20)
+    for name, data in stages.items():
+        if name == "architect":
+            detail = f"{data.get('candidates', 0)} feature ideas"
+        elif name == "mmr":
+            detail = f"{data.get('selected', 0)} diverse candidates"
+        elif name == "specifier":
+            detail = f"{data.get('specs', 0)} specifications"
+        elif name == "scorer":
+            detail = f"{data.get('passed', 0)}/{data.get('validated', 0)} passed quality gate"
+        elif name == "docker":
+            detail = data.get("image", "")
+        elif name == "recheck":
+            detail = f"{data.get('still_valid', 0)}/{data.get('rechecked', 0)} saved tasks re-proven in Docker"
+        elif name == "resume":
+            detail = (f"{data.get('candidates', 0)} specs reused, {data.get('already_valid', 0)} already proven, "
+                      f"earlier spend ${data.get('prior_cost_usd', 0):.4f}")
+        elif name == "build":
+            detail = f"{data.get('valid', 0)} valid of {data.get('built', 0)} built, {data.get('repairs', 0)} repairs"
         else:
             detail = ""
-        stage_table.add_row(label, t, detail)
-
-    console.print(Panel(stage_table, title="[bold]Stage Breakdown", border_style="dim", padding=(0, 1)))
+        time_s = f"{data['time']:.1f}s" if "time" in data else ""
+        st.add_row(_SHORT_LABELS.get(name, name), time_s, detail)
+    console.print(Panel(st, title="[bold]Stage Breakdown", border_style="dim", padding=(0, 1)))
 
     models = usage.get("models", {})
     if models:
-        model_table = Table(show_header=True, header_style="bold", box=None, padding=(0, 2))
-        model_table.add_column("Model", min_width=30)
-        model_table.add_column("Role", min_width=20)
-        model_table.add_column("Tokens", justify="right", width=12)
-        model_table.add_column("Cost", justify="right", width=10)
-
-        roles = {"sonnet": "Architect + Specifier + Implementer + Tester", "haiku": "Scorer", "opus": "All"}
-        for model_name, mdata in models.items():
-            role = "All"
-            for key, label in roles.items():
-                if key in model_name.lower():
-                    role = label
-                    break
-            total_tok = mdata.get("input_tokens", 0) + mdata.get("output_tokens", 0)
-            model_table.add_row(
-                f"[dim]{model_name}[/dim]",
-                role,
-                f"{total_tok:,}",
-                f"${mdata.get('cost_usd', 0):.4f}",
+        mt = Table(show_header=True, header_style="bold", box=None, padding=(0, 2))
+        mt.add_column("Model", min_width=22)
+        mt.add_column("Role", min_width=20)
+        mt.add_column("Calls", justify="right", width=6)
+        mt.add_column("Tokens", justify="right", width=10)
+        mt.add_column("Cost", justify="right", width=9)
+        for name, m in models.items():
+            mt.add_row(
+                f"[dim]{name}[/dim]", m.get("role", ""), str(m.get("calls", "")),
+                f"{m.get('input_tokens', 0) + m.get('output_tokens', 0):,}",
+                f"${m.get('cost_usd', 0):.4f}",
             )
+        console.print(Panel(mt, title="[bold]Model Cost Breakdown", border_style="dim", padding=(0, 1)))
+    prior = float(getattr(result, "prior_cost_usd", 0.0) or 0.0)
+    if prior:
+        total = prior + usage.get("estimated_cost_usd", 0)
+        console.print(f"  [magenta]Cost incl. the resumed earlier run:[/magenta] ${prior:.4f} + "
+                      f"${usage.get('estimated_cost_usd', 0):.4f} = [bold]${total:.4f}[/bold]")
+    if getattr(result, "stopped_reason", ""):
+        console.print(f"  [yellow]Note:[/yellow] {result.stopped_reason}")
+    console.print()
 
-        console.print(Panel(model_table, title="[bold]Model Cost Breakdown", border_style="dim", padding=(0, 1)))
 
+def print_validation_summary(tasks: list[dict]) -> None:
+    """Compact Docker-proof table for the exported tasks."""
+    if not tasks:
+        return
+    table = Table(show_header=True, header_style="bold", box=None, padding=(0, 2))
+    table.add_column("#", width=3)
+    table.add_column("Task", min_width=40)
+    table.add_column("F2P", justify="right")
+    table.add_column("P2P", justify="right")
+    table.add_column("Mutants", justify="right")
+    table.add_column("Status")
+    for i, task in enumerate(tasks, 1):
+        h = task.get("harbor", {}) or {}
+        m = h.get("mutation") or {}
+        table.add_row(
+            str(i),
+            escape(str(task.get("title", "?"))[:60]),
+            str(len(h.get("fail_to_pass", []))),
+            str(len(h.get("pass_to_pass", []))),
+            f"{m.get('killed', 0)}/{m.get('total', 0)}" if m.get("total") else "-",
+            "[bold green]VALID[/bold green]" if h.get("valid") else "[yellow]rejected[/yellow]",
+        )
+    console.print(Panel(table, title="[bold]Docker Validation (FAIL_TO_PASS / PASS_TO_PASS)",
+                        border_style="green", padding=(0, 1)))
     console.print()

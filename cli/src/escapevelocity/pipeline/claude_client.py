@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 from dataclasses import dataclass
 
@@ -57,6 +58,9 @@ class ClaudeClient:
         self.max_retries = max_retries
         pricing = _MODEL_PRICING.get(model, _DEFAULT_PRICING)
         self.usage = TokenUsage(_pricing=pricing)
+        self._lock = threading.Lock()   # agents run concurrently
+        self.calls = 0
+        self.force_tool_choice = True
 
     def complete(
         self,
@@ -89,6 +93,8 @@ class ClaudeClient:
         }
         if tools:
             kwargs["tools"] = tools
+        if extra.get("tool_choice"):
+            kwargs["tool_choice"] = extra["tool_choice"]
 
         last_error: Exception | None = None
         for attempt in range(self.max_retries):
@@ -103,6 +109,11 @@ class ClaudeClient:
                     wait = 2 ** (attempt + 1)
                     logger.warning("Rate-limited — retrying in %ds", wait)
                     time.sleep(wait)
+
+            except anthropic.APIConnectionError as exc:
+                last_error = exc
+                if attempt < self.max_retries - 1:
+                    time.sleep(2 ** (attempt + 1))
 
             except anthropic.APIStatusError as exc:
                 last_error = exc
@@ -132,7 +143,29 @@ class ClaudeClient:
                 "input_schema": output_schema,
             }
         ]
-        response = self.complete(system, user_message, tools=tools, **kwargs)
+        # Force the tool where the model allows it. Some models reject forced
+        # tool_choice ("tool"/"any"); then use "auto" with an explicit instruction,
+        # and remember that for this client.
+        response = None
+        if self.force_tool_choice:
+            try:
+                response = self.complete(
+                    system, user_message, tools=tools,
+                    tool_choice={"type": "tool", "name": tool_name}, **kwargs,
+                )
+            except anthropic.BadRequestError as exc:
+                if "tool_choice" not in str(exc):
+                    raise
+                self.force_tool_choice = False
+                logger.info("%s does not accept forced tool_choice; using auto", self.model)
+        if response is None:
+            response = self.complete(
+                system,
+                user_message + f"\n\nReturn your answer by calling the `{tool_name}` tool.",
+                tools=tools, tool_choice={"type": "auto"}, **kwargs,
+            )
+        if response.get("stop_reason") == "max_tokens":
+            raise ValueError(f"{tool_name}: output hit max_tokens and was truncated")
 
         for block in response["content"]:
             if block["type"] == "tool_use" and block["name"] == tool_name:
@@ -154,11 +187,11 @@ class ClaudeClient:
         return "\n".join(parts)
 
     def _track_usage(self, usage) -> None:
-        self.usage.input_tokens += usage.input_tokens
-        self.usage.output_tokens += usage.output_tokens
-        if hasattr(usage, "cache_read_input_tokens"):
+        with self._lock:
+            self.calls += 1
+            self.usage.input_tokens += usage.input_tokens
+            self.usage.output_tokens += usage.output_tokens
             self.usage.cache_read_tokens += getattr(usage, "cache_read_input_tokens", 0) or 0
-        if hasattr(usage, "cache_creation_input_tokens"):
             self.usage.cache_creation_tokens += getattr(usage, "cache_creation_input_tokens", 0) or 0
 
     @staticmethod

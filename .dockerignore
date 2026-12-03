@@ -1,0 +1,14 @@
+# Only cli/ is needed to build the pipeline image.
+.git
+frontend/
+backend/
+supabase/
+harbor_output/
+harbor_jobs/
+ev_work/
+**/node_modules
+**/__pycache__
+**/*.egg-info
+*.log
+.env
+.env.*

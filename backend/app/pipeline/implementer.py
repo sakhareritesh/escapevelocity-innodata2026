@@ -75,4 +75,13 @@ def generate_implementation(
         max_tokens=8192,
     )
 
+    if isinstance(result, str):
+        return {"files": [], "implementation_notes": result, "requirements_addressed": []}
+    if not isinstance(result, dict):
+        return {"files": [], "implementation_notes": str(result), "requirements_addressed": []}
+    if "files" not in result:
+        for v in result.values():
+            if isinstance(v, dict) and "files" in v:
+                return v
+        result["files"] = result.get("files", [])
     return result

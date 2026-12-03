@@ -16,7 +16,7 @@ from pathlib import Path
 
 from app.db import get_db
 
-# ── Language detection mapping ────────────────────────────────────
+
 
 _EXT_TO_LANGUAGE: dict[str, str] = {
     ".py": "python",
@@ -135,7 +135,7 @@ def _run_git(args: list[str], **kwargs) -> subprocess.CompletedProcess:
     )
 
 
-# ── Public API ────────────────────────────────────────────────────
+
 
 
 def ensure_storage_buckets() -> None:
@@ -295,9 +295,30 @@ def create_snapshot(repo_id: str, commit_sha: str | None) -> dict:
         if commit_sha:
             checkout = _run_git(["checkout", commit_sha], cwd=clone_dir)
             if checkout.returncode != 0:
-                raise ValueError(
-                    f"Cannot checkout commit {commit_sha}: {checkout.stderr.strip()}"
+                # Commit not in shallow clone — try fetching it
+                fetch = _run_git(
+                    ["fetch", "--depth=1", "origin", commit_sha],
+                    cwd=clone_dir,
                 )
+                if fetch.returncode == 0:
+                    checkout = _run_git(["checkout", "FETCH_HEAD"], cwd=clone_dir)
+
+                if checkout.returncode != 0:
+                    # Last resort — full clone
+                    _run_git(["fetch", "--unshallow"], cwd=clone_dir)
+                    checkout = _run_git(["checkout", commit_sha], cwd=clone_dir)
+
+                if checkout.returncode != 0:
+                    raise ValueError(
+                        f"Commit {commit_sha[:12]} not found in this repository. "
+                        f"Make sure the commit SHA exists and belongs to the "
+                        f"'{repo_data['default_branch']}' branch."
+                    )
+
+            # Confirm we're at the right commit
+            head = _run_git(["rev-parse", "HEAD"], cwd=clone_dir)
+            if head.returncode == 0:
+                commit_sha = head.stdout.strip()
         else:
             head = _run_git(["rev-parse", "HEAD"], cwd=clone_dir)
             if head.returncode != 0:

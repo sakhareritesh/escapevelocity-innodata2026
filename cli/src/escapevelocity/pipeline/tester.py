@@ -1,104 +1,61 @@
-"""Tester Agent -- generates feature tests and regression tests."""
+"""Tester Agent: writes the hidden feature-test module of a task."""
 
 from __future__ import annotations
 
-from .architect import build_codebase_context
-from .claude_client import ClaudeClient
-from .prompts import (
-    TESTER_OUTPUT_SCHEMA,
-    TESTER_REGEN_SUFFIX,
-    TESTER_SYSTEM,
-    TESTER_USER,
-)
+from .budget import structured_call
+from .prompts import TESTER_OUTPUT_SCHEMA, TESTER_SYSTEM, TESTER_USER
+from .source_context import test_conventions
+from .specs import render_spec
+
+MAX_OUTPUT_TOKENS = 6000
+MAX_PATCH_CHARS = 14000
 
 
-def _format_requirements(spec: dict) -> str:
-    lines = []
-    for req in spec.get("requirements", []):
-        priority = req.get("priority", "must").upper()
-        lines.append(f"[{priority}] {req.get('id', '?')}: {req.get('description', '')}")
-    return "\n".join(lines) or "(none)"
-
-
-def _format_list(items: list) -> str:
-    if not items:
-        return "(none)"
-    return "\n".join(f"- {item}" for item in items)
-
-
-def _summarize_implementation(implementation: dict) -> str:
-    files = implementation.get("files", [])
-    if not files:
-        return "(no implementation files)"
-    lines = []
-    for f in files:
-        action = f.get("action", "modify")
-        path = f.get("path", "?")
-        desc = f.get("description", "")
-        content = f.get("content", "")
-        loc = content.count("\n") + 1 if content else 0
-        lines.append(f"[{action.upper()}] {path} ({loc} lines) -- {desc}")
-        if content:
-            preview = content[:500]
-            lines.append(f"```\n{preview}\n```")
-    return "\n\n".join(lines)
+def tester_prompts(
+    task: dict,
+    patch: str,
+    repo_path: str,
+    test_path: str,
+    test_cmd: str,
+    repo_notes: str,
+) -> tuple[str, str]:
+    if len(patch) > MAX_PATCH_CHARS:
+        patch = patch[:MAX_PATCH_CHARS] + "\n... (patch truncated)"
+    system = TESTER_SYSTEM.format(repo_notes=repo_notes)
+    user = TESTER_USER.format(
+        spec_text=render_spec(task),
+        patch=patch,
+        test_conventions=test_conventions(repo_path, task.get("target_file", "")),
+        test_path=test_path,
+        test_cmd=test_cmd,
+    )
+    return system, user
 
 
 def generate_tests(
-    spec: dict,
-    implementation: dict,
-    analysis: dict,
-    client: ClaudeClient,
+    task: dict,
+    patch: str,
+    repo_path: str,
+    client,
+    test_path: str,
+    test_cmd: str = "python -m pytest",
+    repo_notes: str = "",
+    guard=None,
+    label: str = "tester",
 ) -> dict:
-    """Generate feature tests and regression tests for an implementation.
-
-    Returns a dict with: feature_tests, regression_tests, test_notes,
-    coverage_summary.
-    """
-
-    context = build_codebase_context(analysis)
-    system = TESTER_SYSTEM.format(codebase_context=context)
-
-    conv = analysis.get("conventions", {})
-    test_framework = conv.get("test_framework", "unknown")
-    test_conventions = []
-    if conv.get("naming"):
-        test_conventions.append(f"Naming: {conv['naming']}")
-    if conv.get("docstring_style"):
-        test_conventions.append(f"Docstring: {conv['docstring_style']}")
-
-    regen_suffix = ""
-    test_feedback = spec.get("_test_feedback", "")
-    if test_feedback:
-        missing = spec.get("_missing_tests", [])
-        weak = spec.get("_weak_tests", [])
-        regen_suffix = TESTER_REGEN_SUFFIX.format(
-            feedback=test_feedback,
-            missing_tests="\n".join(f"- {m}" for m in missing) if missing else "(none)",
-            weak_tests="\n".join(f"- {w}" for w in weak) if weak else "(none)",
-        )
-
-    user = TESTER_USER.format(
-        title=spec.get("title", "Untitled"),
-        summary=spec.get("summary", ""),
-        target_file=spec.get("target_file", ""),
-        difficulty=spec.get("difficulty", "medium"),
-        requirements_text=_format_requirements(spec),
-        acceptance_text=_format_list(spec.get("acceptance_criteria", [])),
-        edge_cases_text=_format_list(spec.get("edge_cases", [])),
-        implementation_summary=_summarize_implementation(implementation),
-        test_framework=test_framework,
-        test_conventions="\n".join(test_conventions) or "(follow existing test patterns)",
-        regen_suffix=regen_suffix,
+    """Return {"path", "content", "tests", "notes"} for the feature-test module."""
+    system, user = tester_prompts(task, patch, repo_path, test_path, test_cmd, repo_notes)
+    out = structured_call(
+        client, system=system, user=user, schema=TESTER_OUTPUT_SCHEMA,
+        tool_name="write_feature_tests", max_tokens=MAX_OUTPUT_TOKENS, guard=guard, label=label,
     )
-
-    result = client.complete_structured(
-        system=system,
-        user_message=user,
-        output_schema=TESTER_OUTPUT_SCHEMA,
-        tool_name="generate_tests",
-        cache_system=True,
-        max_tokens=8192,
-    )
-
-    return result
+    content = (out.get("test_file_content") or "").replace("\r\n", "\n")
+    if content and not content.endswith("\n"):
+        content += "\n"
+    compile(content, test_path, "exec")   # raises SyntaxError on a broken module
+    return {
+        "path": test_path,
+        "content": content,
+        "tests": out.get("tests") or [],
+        "notes": out.get("test_notes", ""),
+    }

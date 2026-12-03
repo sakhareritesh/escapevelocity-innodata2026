@@ -1,0 +1,75 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..810d134 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -371,17 +371,24 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+ 
+     choices: tuple[_ValueT_co, ...]
+     case_sensitive: bool
++    allow_prefix: bool
+ 
+     def __init__(
+-        self, choices: cabc.Iterable[_ValueT_co], case_sensitive: bool = True
++        self,
++        choices: cabc.Iterable[_ValueT_co],
++        case_sensitive: bool = True,
++        *,
++        allow_prefix: bool = False,
+     ) -> None:
+         self.choices = tuple(choices)
+         self.case_sensitive = case_sensitive
++        self.allow_prefix = allow_prefix
+ 
+     def to_info_dict(self) -> ChoiceInfoDict[_ValueT_co]:
+         return {
+             "choices": self.choices,
+             "case_sensitive": self.case_sensitive,
++            "allow_prefix": self.allow_prefix,
+             **super().to_info_dict(),
+         }
+ 
+@@ -462,18 +469,34 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         normed_value = self.normalize_choice(choice=value, ctx=ctx)
+         normalized_mapping = self._normalized_mapping(ctx=ctx)
+ 
+-        try:
+-            return next(
++        for original, normalized in normalized_mapping.items():
++            if normalized == normed_value:
++                return original
++
++        if self.allow_prefix and normed_value:
++            matches = [
+                 original
+                 for original, normalized in normalized_mapping.items()
+-                if normalized == normed_value
+-            )
+-        except StopIteration:
+-            self.fail(
+-                self.get_invalid_choice_message(value=value, ctx=ctx),
+-                param=param,
+-                ctx=ctx,
+-            )
++                if normalized.startswith(normed_value)
++            ]
++
++            if len(matches) == 1:
++                return matches[0]
++
++            if len(matches) > 1:
++                self.fail(
++                    _("Ambiguous choice: {value!r} matches {choices}.").format(
++                        value=value, choices=", ".join(str(c) for c in matches)
++                    ),
++                    param=param,
++                    ctx=ctx,
++                )
++
++        self.fail(
++            self.get_invalid_choice_message(value=value, ctx=ctx),
++            param=param,
++            ctx=ctx,
++        )
+ 
+     def get_invalid_choice_message(self, value: t.Any, ctx: Context | None) -> str:
+         """Get the error message when the given choice is invalid.

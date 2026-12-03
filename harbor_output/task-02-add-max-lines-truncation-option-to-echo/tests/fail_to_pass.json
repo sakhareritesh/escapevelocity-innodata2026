@@ -1,0 +1,16 @@
+[
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_exact_boundary_no_notice",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_limits_generator_consumption",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_no_notice_when_within_limit",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_positive_raises_value_error[-1]",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_positive_raises_value_error[0]",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_str_elements_converted",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_str_elements_with_newlines",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_none_unchanged",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_splits_multiline_chunk",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_trailing_partial_line_counts",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_truncates_generator",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_wrong_type_raises_type_error[2.0]",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_wrong_type_raises_type_error[3]",
+  "tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_wrong_type_raises_type_error[True]"
+]

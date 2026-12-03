@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -26,6 +26,14 @@ import {
   ChevronUp,
   User,
   FolderArchive,
+  Play,
+  Square,
+  Shield,
+  ShieldCheck,
+  ShieldX,
+  Download,
+  Minus,
+  FlaskConical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,10 +51,16 @@ import {
   deleteRepository,
   runAnalysis,
   listCommits,
+  generateTasksSSE,
+  listProviders,
   type RepositoryDetail,
   type Snapshot,
   type Analysis,
   type Commit,
+  type PipelineEvent,
+  type PipelineResult,
+  type TaskPackage,
+  type ProviderInfo,
 } from "@/lib/api";
 
 function formatBytes(bytes: number): string {
@@ -524,6 +538,32 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
 
+  // Pipeline state
+  const [generating, setGenerating] = useState(false);
+  const [pipelineEvents, setPipelineEvents] = useState<PipelineEvent[]>([]);
+  const [pipelineResult, setPipelineResult] = useState<PipelineResult | null>(null);
+  const [pipelineError, setPipelineError] = useState<string | null>(null);
+  const [showPipeline, setShowPipeline] = useState(false);
+  const [numTasks, setNumTasks] = useState(5);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Provider state
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState<string>("");
+  const [providersLoaded, setProvidersLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!providersLoaded) {
+      listProviders()
+        .then((data) => {
+          setProviders(data.providers);
+          setSelectedProvider(data.active_provider);
+          setProvidersLoaded(true);
+        })
+        .catch(() => setProvidersLoaded(true));
+    }
+  }, [providersLoaded]);
+
   async function handleAnalyze(force: boolean = false) {
     setAnalyzing(true);
     setAnalyzeError(null);
@@ -538,6 +578,39 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
     } finally {
       setAnalyzing(false);
     }
+  }
+
+  function handleGenerate() {
+    if (!analysis) return;
+    setGenerating(true);
+    setPipelineEvents([]);
+    setPipelineResult(null);
+    setPipelineError(null);
+    setShowPipeline(true);
+
+    const controller = generateTasksSSE(
+      analysis,
+      snapshot.id,
+      numTasks,
+      (event) => {
+        setPipelineEvents((prev) => [...prev, event]);
+      },
+      (result) => {
+        setPipelineResult(result);
+        setGenerating(false);
+      },
+      (error) => {
+        setPipelineError(error);
+        setGenerating(false);
+      },
+      selectedProvider || undefined,
+    );
+    abortRef.current = controller;
+  }
+
+  function handleStopGenerate() {
+    abortRef.current?.abort();
+    setGenerating(false);
   }
 
   const languages = meta.languages || {};
@@ -668,6 +741,400 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
       )}
 
       {analysis && expanded && <AnalysisResults analysis={analysis} />}
+
+      {/* Generate Tasks Section */}
+      {analysis && (
+        <div className="border-t px-4 py-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <FlaskConical className="h-4 w-4" />
+              <h4 className="text-sm font-semibold">Task Generation Pipeline</h4>
+              <span className="text-xs text-muted-foreground">
+                6 AI agents + 4-gate validation
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {/* Provider Selector */}
+              {providers.length > 0 && (
+                <select
+                  value={selectedProvider}
+                  onChange={(e) => setSelectedProvider(e.target.value)}
+                  disabled={generating}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-ring"
+                >
+                  {providers.filter((p) => p.configured).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.default_model})
+                    </option>
+                  ))}
+                </select>
+              )}
+              {generating ? (
+                <Button size="sm" variant="destructive" onClick={handleStopGenerate}>
+                  <Square className="mr-1 h-3 w-3" />
+                  Stop
+                </Button>
+              ) : pipelineResult ? (
+                <Button size="sm" variant="outline" onClick={handleGenerate}>
+                  <Play className="mr-1 h-3 w-3" />
+                  Re-Generate
+                </Button>
+              ) : (
+                <Button size="sm" onClick={handleGenerate} disabled={!analysis}>
+                  <Play className="mr-1 h-3 w-3" />
+                  Generate Tasks
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {pipelineError && (
+            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm mb-3">
+              <AlertCircle className="inline h-4 w-4 mr-1" />
+              {pipelineError}
+            </div>
+          )}
+
+          {/* Pipeline Progress */}
+          {showPipeline && (generating || pipelineResult) && (
+            <PipelineProgress
+              events={pipelineEvents}
+              result={pipelineResult}
+              generating={generating}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Pipeline Progress Component ─────────────────────────────
+
+const STAGE_LABELS: Record<string, string> = {
+  architect: "Architect Agent",
+  mmr: "MMR Diversity",
+  specifier: "Specifier Agent",
+  scorer: "Quality Scorer",
+  implementer: "Implementer Agent",
+  tester: "Tester Agent",
+  validator: "4-Gate Validator",
+};
+
+const STAGE_ORDER = ["architect", "mmr", "specifier", "scorer", "implementer", "tester", "validator"];
+
+function PipelineProgress({
+  events,
+  result,
+  generating,
+}: {
+  events: PipelineEvent[];
+  result: PipelineResult | null;
+  generating: boolean;
+}) {
+  const stageStates = useMemo(() => {
+    const states: Record<string, { status: string; message: string; progress: number }> = {};
+    for (const e of events) {
+      states[e.stage] = { status: e.status, message: e.message, progress: e.progress };
+    }
+    return states;
+  }, [events]);
+
+  const latestMessage = events.length > 0 ? events[events.length - 1].message : "";
+
+  return (
+    <div className="space-y-3">
+      {/* Stage Progress Indicators */}
+      <div className="grid grid-cols-7 gap-1">
+        {STAGE_ORDER.map((stage) => {
+          const state = stageStates[stage];
+          let bgClass = "bg-muted";
+          let textClass = "text-muted-foreground";
+          if (state) {
+            if (state.status === "completed") {
+              bgClass = "bg-emerald-100 border-emerald-300";
+              textClass = "text-emerald-700";
+            } else if (state.status === "error") {
+              bgClass = "bg-red-100 border-red-300";
+              textClass = "text-red-700";
+            } else {
+              bgClass = "bg-blue-100 border-blue-300 animate-pulse";
+              textClass = "text-blue-700";
+            }
+          }
+          return (
+            <div
+              key={stage}
+              className={`rounded-md border p-2 text-center ${bgClass}`}
+            >
+              <span className={`text-[10px] font-medium ${textClass}`}>
+                {STAGE_LABELS[stage] || stage}
+              </span>
+              {state && state.status !== "completed" && state.status !== "error" && (
+                <div className="mt-1">
+                  <div className="h-1 bg-white/50 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-blue-500 rounded-full transition-all duration-300"
+                      style={{ width: `${Math.round((state.progress || 0) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              {state?.status === "completed" && (
+                <CheckCircle2 className={`h-3 w-3 mx-auto mt-1 ${textClass}`} />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Current Status */}
+      {generating && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span>{latestMessage || "Starting pipeline..."}</span>
+        </div>
+      )}
+
+      {/* Results */}
+      {result && <PipelineResults result={result} />}
+    </div>
+  );
+}
+
+// ── Pipeline Results Component ──────────────────────────────
+
+function PipelineResults({ result }: { result: PipelineResult }) {
+  const [expandedTask, setExpandedTask] = useState<number | null>(null);
+
+  const certified = result.tasks.filter((t) => t.validation?.certified).length;
+  const passed = result.tasks.filter((t) => t.quality_score?.passed).length;
+
+  function handleDownload() {
+    const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `task-packages-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Summary Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <StatCard icon={<Zap className="h-4 w-4" />} label="Tasks Generated" value={result.tasks.length} />
+        <StatCard icon={<CheckCircle2 className="h-4 w-4" />} label="Quality Passed" value={`${passed}/${result.tasks.length}`} />
+        <StatCard icon={<ShieldCheck className="h-4 w-4" />} label="Certified" value={`${certified}/${result.tasks.length}`} />
+        <StatCard icon={<Clock className="h-4 w-4" />} label="Total Time" value={`${result.total_time.toFixed(1)}s`} />
+      </div>
+
+      {/* Token Usage */}
+      <div className="flex items-center gap-4 text-xs text-muted-foreground">
+        <span>Tokens: {(result.token_usage.input_tokens + result.token_usage.output_tokens).toLocaleString()}</span>
+        <span>Cost: ${result.token_usage.estimated_cost_usd?.toFixed(4) || "0.00"}</span>
+        <Button size="sm" variant="outline" onClick={handleDownload} className="ml-auto h-7">
+          <Download className="mr-1 h-3 w-3" />
+          Download JSON
+        </Button>
+      </div>
+
+      {/* Task List */}
+      <div className="space-y-2">
+        {result.tasks.map((task, i) => (
+          <TaskCard
+            key={i}
+            task={task}
+            index={i}
+            expanded={expandedTask === i}
+            onToggle={() => setExpandedTask(expandedTask === i ? null : i)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Task Card Component ─────────────────────────────────────
+
+function TaskCard({
+  task,
+  index,
+  expanded,
+  onToggle,
+}: {
+  task: TaskPackage;
+  index: number;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const qPassed = task.quality_score?.passed;
+  const certified = task.validation?.certified;
+  const skippedValidation = task.validation?.skipped;
+  const diffColors: Record<string, string> = {
+    easy: "text-emerald-600 bg-emerald-50",
+    medium: "text-amber-600 bg-amber-50",
+    hard: "text-red-600 bg-red-50",
+  };
+
+  return (
+    <div className={`rounded-md border ${certified ? "border-emerald-300" : qPassed ? "border-amber-200" : "border-border"}`}>
+      {/* Task Header */}
+      <div className="p-3 cursor-pointer hover:bg-muted/30" onClick={onToggle}>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground font-mono">#{index + 1}</span>
+          <span className="font-medium text-sm flex-1">{task.title}</span>
+          <Badge className={`text-[10px] ${diffColors[task.difficulty] || ""}`}>
+            {task.difficulty}
+          </Badge>
+          {qPassed ? (
+            <Badge variant="success" className="text-[10px]">Quality OK</Badge>
+          ) : (
+            <Badge variant="secondary" className="text-[10px]">Low Score</Badge>
+          )}
+          {certified ? (
+            <Badge className="text-[10px] bg-emerald-100 text-emerald-700 border-emerald-300">
+              <ShieldCheck className="h-3 w-3 mr-0.5" />
+              Certified
+            </Badge>
+          ) : skippedValidation ? (
+            <Badge variant="secondary" className="text-[10px]">
+              <Shield className="h-3 w-3 mr-0.5" />
+              Skipped
+            </Badge>
+          ) : (
+            <Badge className="text-[10px] bg-red-50 text-red-600 border-red-200">
+              <ShieldX className="h-3 w-3 mr-0.5" />
+              Not Certified
+            </Badge>
+          )}
+          {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </div>
+        {!expanded && (
+          <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{task.summary}</p>
+        )}
+      </div>
+
+      {/* Expanded Content */}
+      {expanded && (
+        <div className="border-t px-3 py-3 bg-muted/20 space-y-3 text-sm">
+          <div>
+            <p className="text-muted-foreground">{task.summary}</p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div><span className="text-muted-foreground">Target:</span> <code className="bg-muted px-1 rounded">{task.target_file}:{task.target_name}</code></div>
+            <div><span className="text-muted-foreground">Type:</span> {task.extension_type?.replace(/_/g, " ")}</div>
+            <div><span className="text-muted-foreground">Est. LOC:</span> {task.estimated_loc}</div>
+            <div><span className="text-muted-foreground">Quality:</span> {(task.quality_score?.overall_score || 0).toFixed(2)}</div>
+          </div>
+
+          {/* Requirements */}
+          {task.requirements?.length > 0 && (
+            <div>
+              <h5 className="text-xs font-semibold text-muted-foreground mb-1">Requirements</h5>
+              <div className="space-y-0.5">
+                {task.requirements.slice(0, 6).map((r) => (
+                  <div key={r.id} className="flex items-center gap-1 text-xs">
+                    <Badge variant={r.priority === "must" ? "destructive" : "secondary"} className="text-[9px] px-1 py-0">{r.priority}</Badge>
+                    <span>{r.description}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Implementation Files */}
+          {task.implementation?.files?.length > 0 && (
+            <div>
+              <h5 className="text-xs font-semibold text-muted-foreground mb-1">
+                Implementation ({task.implementation.files.length} file{task.implementation.files.length > 1 ? "s" : ""})
+              </h5>
+              <div className="space-y-0.5">
+                {task.implementation.files.map((f, i) => (
+                  <div key={i} className="text-xs flex items-center gap-1">
+                    <Badge variant={f.action === "create" ? "success" : "secondary"} className="text-[9px] px-1 py-0">
+                      {f.action?.toUpperCase()}
+                    </Badge>
+                    <code className="bg-muted px-1 rounded">{f.path}</code>
+                    <span className="text-muted-foreground">({f.content?.split("\n").length || 0} LOC)</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Tests */}
+          {(task.tests?.feature_tests?.length > 0 || task.tests?.regression_tests?.length > 0) && (
+            <div>
+              <h5 className="text-xs font-semibold text-muted-foreground mb-1">
+                Tests ({task.tests.feature_tests?.length || 0} feature, {task.tests.regression_tests?.length || 0} regression)
+              </h5>
+              <div className="space-y-0.5">
+                {task.tests.feature_tests?.slice(0, 3).map((t, i) => (
+                  <div key={i} className="text-xs flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                    <code className="bg-muted px-1 rounded">{t.path}</code>
+                    {t.description && <span className="text-muted-foreground">— {t.description}</span>}
+                  </div>
+                ))}
+                {task.tests.regression_tests?.slice(0, 2).map((t, i) => (
+                  <div key={i} className="text-xs flex items-center gap-1">
+                    <Shield className="h-3 w-3 text-blue-500" />
+                    <code className="bg-muted px-1 rounded">{t.path}</code>
+                    {t.description && <span className="text-muted-foreground">— {t.description}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Validation Gates */}
+          {task.validation && !task.validation.skipped && (
+            <div>
+              <h5 className="text-xs font-semibold text-muted-foreground mb-1">
+                Validation Gates ({task.validation.total_duration_ms}ms)
+              </h5>
+              <div className="space-y-0.5">
+                {task.validation.gates.map((g) => {
+                  const gateNames: Record<number, string> = { 1: "Build", 2: "Feature Tests", 3: "Regression", 4: "Differential" };
+                  return (
+                    <div key={g.gate_number} className="text-xs flex items-center gap-1">
+                      {g.passed ? (
+                        <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                      ) : (
+                        <ShieldX className="h-3 w-3 text-red-500" />
+                      )}
+                      <span>Gate {g.gate_number} [{gateNames[g.gate_number] || g.gate}]:</span>
+                      <span className={g.passed ? "text-emerald-600" : "text-red-600"}>
+                        {g.passed ? "PASS" : "FAIL"}
+                      </span>
+                      <span className="text-muted-foreground">({g.duration_ms}ms)</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {task.validation?.skipped && (
+            <div className="text-xs text-muted-foreground">
+              <Shield className="inline h-3 w-3 mr-1" />
+              Validation skipped: {task.validation.skip_reason}
+            </div>
+          )}
+
+          {/* Skills */}
+          {task.skills_tested?.length > 0 && (
+            <div className="flex items-center gap-1 flex-wrap">
+              <span className="text-xs text-muted-foreground">Skills:</span>
+              {task.skills_tested.map((s) => (
+                <Badge key={s} variant="outline" className="text-[10px] px-1.5 py-0">{s}</Badge>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

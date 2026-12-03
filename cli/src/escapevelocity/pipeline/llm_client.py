@@ -143,7 +143,7 @@ class GroqClient(BaseLLMClient):
 
     provider = "groq"
 
-    def __init__(self, api_key: str, model: str = "llama-3.3-70b-versatile"):
+    def __init__(self, api_key: str, model: str = "openai/gpt-oss-120b"):
         super().__init__()
         try:
             from groq import Groq
@@ -168,11 +168,14 @@ class GroqClient(BaseLLMClient):
         max_tokens: int = 4096,
     ) -> dict:
         def _call():
+            msg = user_message
+            if "json" not in msg.lower() and "json" not in system.lower():
+                msg = msg + "\n\nRespond with valid JSON."
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": system},
-                    {"role": "user", "content": user_message},
+                    {"role": "user", "content": msg},
                 ],
                 max_tokens=max_tokens,
                 temperature=0.3,
@@ -249,11 +252,14 @@ class OpenAICompatibleClient(BaseLLMClient):
         max_tokens: int = 4096,
     ) -> dict:
         def _call():
+            msg = user_message
+            if "json" not in msg.lower() and "json" not in system.lower():
+                msg = msg + "\n\nRespond with valid JSON."
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": system},
-                    {"role": "user", "content": user_message},
+                    {"role": "user", "content": msg},
                 ],
                 max_tokens=max_tokens,
                 temperature=0.3,
@@ -338,7 +344,7 @@ def create_client(
         return GeminiClient(api_key=api_key, model=model or "gemini-2.5-flash")
 
     elif resolved == "groq":
-        return GroqClient(api_key=api_key, model=model or "llama-3.3-70b-versatile")
+        return GroqClient(api_key=api_key, model=model or "openai/gpt-oss-120b")
 
     elif resolved == "deepseek":
         return OpenAICompatibleClient(

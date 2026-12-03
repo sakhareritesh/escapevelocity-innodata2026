@@ -1,0 +1,1099 @@
+{
+  "project_name": "click",
+  "repository": "click",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "tasks": [],
+  "candidates": [
+    {
+      "title": "Add max-length truncation option to Choice invalid-value error messages",
+      "summary": "Extend click.types.Choice so that when a user supplies an invalid value, the error message lists at most a configurable number of valid choices and appends an ellipsis when the list was truncated. A new keyword argument on Choice.__init__ controls the limit; its default (None) means no truncation, so existing behaviour and messages are unchanged.",
+      "requirements": [
+        {
+          "id": "R1",
+          "description": "Choice.__init__ accepts a new keyword-only-compatible keyword argument `max_choices_shown: int | None = None` (placed after existing parameters, so existing positional calls still work). It is stored on the instance as `self.max_choices_shown`.",
+          "priority": "must"
+        },
+        {
+          "id": "R2",
+          "description": "When max_choices_shown is None (default), Choice.get_invalid_choice_message output is byte-identical to the current behaviour: all choices are listed, no ellipsis.",
+          "priority": "must"
+        },
+        {
+          "id": "R3",
+          "description": "When max_choices_shown is an int N >= 1 and len(self.choices) > N, the invalid-choice message lists only the first N choices (in definition order, formatted exactly as today's joined/quoted list) followed by an ellipsis '...' appended after the last listed choice, separated by ', ' as the list separator (i.e. \"'a', 'b', ...\").",
+          "priority": "must"
+        },
+        {
+          "id": "R4",
+          "description": "When max_choices_shown is an int N >= 1 and len(self.choices) <= N, the message is identical to the untruncated message (no ellipsis).",
+          "priority": "must"
+        },
+        {
+          "id": "R5",
+          "description": "Choice.convert raises BadParameter (via self.fail) with the message produced by get_invalid_choice_message; the truncation applies to that message only. Successful conversion is unaffected.",
+          "priority": "must"
+        },
+        {
+          "id": "R6",
+          "description": "Passing max_choices_shown with a value less than 1 (0, negative) or a non-int (including bool) raises ValueError at construction time with message \"max_choices_shown must be a positive integer or None\".",
+          "priority": "must"
+        },
+        {
+          "id": "R7",
+          "description": "to_info_dict() includes the key 'max_choices_shown' with the stored value (int or None) in addition to existing keys.",
+          "priority": "should"
+        },
+        {
+          "id": "R8",
+          "description": "__repr__ output is unchanged by this feature.",
+          "priority": "should"
+        },
+        {
+          "id": "R9",
+          "description": "Choice.shell_complete and get_metavar are unaffected: they still use all choices.",
+          "priority": "must"
+        }
+      ],
+      "acceptance_criteria": [
+        "Choice(['a','b','c']).max_choices_shown is None and get_invalid_choice_message output equals the pre-change message.",
+        "Choice(['a','b','c','d'], max_choices_shown=2) convert('x') raises BadParameter whose message ends with \"'a', 'b', ...\" and does not contain \"'c'\".",
+        "Choice(['a','b'], max_choices_shown=2) convert('x') message contains \"'a', 'b'\" and no '...'.",
+        "Choice(['a','b'], max_choices_shown=5) produces untruncated message.",
+        "Choice(['a'], max_choices_shown=0) raises ValueError with message \"max_choices_shown must be a positive integer or None\".",
+        "Choice(['a'], max_choices_shown=True) raises ValueError with the same message.",
+        "Choice(['a','b','c'], max_choices_shown=1).to_info_dict()['max_choices_shown'] == 1.",
+        "Valid input still converts to the original choice regardless of max_choices_shown.",
+        "Existing tests in tests/test_types.py continue to pass unchanged."
+      ],
+      "edge_cases": [
+        "max_choices_shown equal to len(choices) -> no ellipsis.",
+        "max_choices_shown = 1 with multiple choices -> \"'a', ...\".",
+        "Choices that are non-string (e.g. ints or enum members) are formatted via the same mechanism the existing message uses.",
+        "case_sensitive=False: the listed choices are the original (not normalized) choice values, same as today.",
+        "Empty choices list with max_choices_shown set -> message identical to untruncated (empty list, no ellipsis)."
+      ],
+      "constraints": [
+        "Do not change the default behaviour or the message text for existing callers.",
+        "Keep changes confined to src/click/types.py; no new dependencies.",
+        "Use double quotes, snake_case, type annotations, absolute imports, per repo conventions.",
+        "Tests must be deterministic unit tests under tests/ using pytest; no network or TTY.",
+        "Do not alter the ChoiceInfoDict TypedDict semantics beyond adding the new key."
+      ],
+      "estimated_loc": 30,
+      "files_to_modify": [
+        "src/click/types.py",
+        "tests/test_types.py"
+      ],
+      "code_locations": [
+        "src/click/types.py::Choice.__init__",
+        "src/click/types.py::Choice.get_invalid_choice_message",
+        "src/click/types.py::Choice.convert",
+        "src/click/types.py::Choice.to_info_dict",
+        "src/click/types.py::ChoiceInfoDict"
+      ],
+      "public_interface": "Choice.__init__(self, choices: cabc.Sequence[_ValueT_co], case_sensitive: bool = True, *, max_choices_shown: int | None = None) -> None  (new attribute self.max_choices_shown: int | None). Error text when truncated: get_invalid_choice_message returns the existing message but with the choice list replaced by first N formatted choices joined by \", \" followed by \", ...\" (e.g. \"'a', 'b', ...\"). ValueError message on invalid max_choices_shown: \"max_choices_shown must be a positive integer or None\". to_info_dict() gains key \"max_choices_shown\".",
+      "difficulty": "easy",
+      "target_file": "src/click/types.py",
+      "target_name": "Choice.convert",
+      "extension_type": "",
+      "skills_tested": [
+        "API design",
+        "backward compatibility",
+        "string formatting",
+        "pytest"
+      ],
+      "rationale": "A small, well-contained change to a high-scoring conversion method with clear before/after output.",
+      "description": "Extend Choice so that when a user supplies an invalid value, the error lists at most a configurable number of valid choices, appending an ellipsis when truncated. Add a keyword argument to Choice.__init__ controlling the limit, defaulting to no truncation so existing behaviour is unchanged.",
+      "quality_score": {
+        "scores": {
+          "clarity": 0.85,
+          "testability": 0.9,
+          "achievability": 0.9,
+          "completeness": 0.75
+        },
+        "overall_score": 0.855,
+        "passed": true,
+        "feedback": "Well-structured spec with numbered requirements, concrete acceptance criteria, and a clearly bounded scope (types.py plus tests). Most requirements are unambiguous and testable with pytest, and the default behaviour is explicitly protected for backward compatibility. The task is achievable in one session at roughly 30 LOC.\n\nClarity is slightly weakened by a few points. R1 says \"keyword-only-compatible,\" which is vague, though the public_interface section resolves it with the `*` marker. The exact format of the truncated message is only shown by example (\"'a', 'b', ...\"), and the spec never states whether the ellipsis goes inside the existing message template or replaces part of it. Two developers could produce slightly different strings, for example \"'a', 'b'...\" versus \"'a', 'b', ...\".\n\nCompleteness has gaps. R6 says \"non-int,\" but the spec does not say whether a float such as 2.0 should be rejected. It does not say whether None is an allowed explicit value (it presumably is). The edge case \"Empty choices list\" conflicts with R3's \"N >= 1 and len > N\" logic and should be stated explicitly. The spec also does not say how the message reads when the invalid-choice text includes the case-insensitive case, though the edge case covers that.\n\nTestability is high: each acceptance criterion maps directly to an assertion. The one gap is the exact ellipsis formatting, which should be pinned with a precise expected string.",
+        "suggestions": [
+          "Specify the exact truncated message template, for example: \"'a', 'b', ...\" with the ellipsis appended after a single ', ' separator, and state whether it replaces the whole choices segment of the existing message.",
+          "Replace 'keyword-only-compatible' in R1 with a plain statement, for example 'keyword-only parameter after case_sensitive, marked by *'.",
+          "State whether floats (e.g. 2.0) and None-as-explicit-value are accepted or rejected by the R6 validation.",
+          "Reconcile the empty-choices edge case with R3 by stating explicitly that len(choices)=0 <= N falls under R4."
+        ]
+      },
+      "_models": {
+        "architect": "claude-haiku-5-5",
+        "specifier": "claude-haiku-5-5",
+        "scorer": "claude-haiku-5-5",
+        "implementer": "claude-sonnet-5-5",
+        "tester": "claude-haiku-5-5",
+        "repair": "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)"
+      },
+      "harbor": {
+        "valid": false,
+        "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevFfYLiuQHJTnu8Crk'}",
+        "repairs": 0,
+        "test_path": "tests/test_ev_add_max_length_truncation_option_to_choi.py",
+        "attempts": []
+      }
+    },
+    {
+      "title": "Add max_lines line-limit to echo_via_pager",
+      "summary": "Add an optional max_lines parameter to click.termui.echo_via_pager. When set, only the first max_lines lines of the paged content are written to the pager, followed by a truncation notice. When unset (None), behaviour is unchanged. Tests stub the pager invocation (get_pager_file) and never launch a real pager or TTY.",
+      "requirements": [
+        {
+          "id": "R1",
+          "description": "echo_via_pager gains a new keyword parameter `max_lines: int | None = None`, added after the existing `color` parameter. Its type annotation must be `int | None`.",
+          "priority": "must"
+        },
+        {
+          "id": "R2",
+          "description": "When max_lines is None (default), output is identical to the current implementation: all text from the input is written to the pager, followed by a single trailing newline, and pager.flush() is called after each write.",
+          "priority": "must"
+        },
+        {
+          "id": "R3",
+          "description": "When max_lines is an int N >= 1 and the total paged content contains more than N lines, only the first N lines are written to the pager, then a truncation notice line is written, then the trailing newline. Lines are counted by splitting the concatenated content on '\\n'; a trailing newline in the content does not create an additional counted line.",
+          "priority": "must"
+        },
+        {
+          "id": "R4",
+          "description": "The truncation notice is exactly the string '... output truncated to {N} lines ...' where {N} is max_lines, written as its own line (followed by '\\n'). It is passed through the pager file's write() like other text.",
+          "priority": "must"
+        },
+        {
+          "id": "R5",
+          "description": "When the content has N or fewer lines, no notice is written and the output equals the unlimited output.",
+          "priority": "must"
+        },
+        {
+          "id": "R6",
+          "description": "max_lines is validated before any pager is opened: if max_lines is not None and is less than 1 (including 0 and negative values), raise ValueError with message 'max_lines must be at least 1'. The pager (get_pager_file) must not be called in this case.",
+          "priority": "must"
+        },
+        {
+          "id": "R7",
+          "description": "Generator and callable inputs are supported with max_lines: reading stops once N lines have been emitted so that an infinite or very large generator does not get fully consumed when the limit is reached (only enough items are pulled to determine whether a line beyond N exists).",
+          "priority": "should"
+        },
+        {
+          "id": "R8",
+          "description": "Truncation must still flush after each write, consistent with the existing streaming behaviour.",
+          "priority": "should"
+        },
+        {
+          "id": "R9",
+          "description": "Tests stub get_pager_file (e.g. via monkeypatch on click.termui.get_pager_file with a fake context manager capturing written text) and never spawn a pager process or require a TTY.",
+          "priority": "must"
+        },
+        {
+          "id": "R10",
+          "description": "The docstring gains a '.. versionchanged::' entry for the new parameter and a ':param max_lines:' entry describing the limit and the notice; existing docstring style (reST, no Google style) is kept.",
+          "priority": "should"
+        }
+      ],
+      "acceptance_criteria": [
+        "echo_via_pager('a', max_lines=None) writes 'a' then '\\n' to the stub pager, identical to the pre-change behaviour.",
+        "echo_via_pager of a 5-line string with max_lines=2 writes exactly 'line1\\nline2\\n... output truncated to 2 lines ...\\n' (lines 3-5 absent).",
+        "echo_via_pager of a 2-line string with max_lines=2 writes no truncation notice.",
+        "echo_via_pager with max_lines=0 and max_lines=-1 raises ValueError('max_lines must be at least 1') and get_pager_file is never called.",
+        "A generator yielding 1000 lines with max_lines=3 results in at most 4 lines of output written (3 content lines plus notice) and the generator is not fully consumed.",
+        "Pager flush() is called after each write in the truncated path.",
+        "All new tests pass with pytest without a TTY and without spawning subprocesses."
+      ],
+      "edge_cases": [
+        "Content ending in '\\n' with exactly N lines (e.g. 'a\\nb\\n' with max_lines=2) is not truncated.",
+        "Empty string input with max_lines=1 writes only the trailing newline, no notice.",
+        "Content split across multiple generator yields: line counting must span chunk boundaries (a line split between two yields counts as one line).",
+        "max_lines=1 with multi-line content writes the first line then the notice.",
+        "Non-str elements are converted with str() before counting, as in the current code.",
+        "bool passed as max_lines (True/False) is not specially handled beyond int semantics; behaviour is unspecified and should not be tested."
+      ],
+      "constraints": [
+        "Modify only src/click/termui.py for implementation and add tests in the existing tests directory (tests/test_termui.py style).",
+        "No new third-party dependencies.",
+        "Do not change get_pager_file or the signature order of existing parameters.",
+        "Use double-quoted strings and 4-space indentation; absolute imports; type annotations on all new parameters.",
+        "Keep the existing error-handling convention: raise exceptions, no silent clamping."
+      ],
+      "estimated_loc": 45,
+      "files_to_modify": [
+        "src/click/termui.py",
+        "tests/test_termui.py"
+      ],
+      "code_locations": [
+        "src/click/termui.py::echo_via_pager",
+        "src/click/termui.py::get_pager_file"
+      ],
+      "hints": [
+        "Count lines incrementally while iterating the text_generator; stop pulling from the source once the N+1-th line start is detected.",
+        "Track a partial-line buffer so a line split across chunks is counted correctly.",
+        "Stub pattern: monkeypatch.setattr(termui, 'get_pager_file', fake) where fake returns a context manager yielding an object with write() and flush()."
+      ],
+      "conventions": {
+        "naming": "snake_case for parameters and functions; test functions prefixed test_",
+        "patterns": "Pager writes go through get_pager_file context manager; generator inputs handled via inspect.isgeneratorfunction branch",
+        "style": "double quotes, 4-space indent, reST docstrings with versionchanged and param entries, absolute imports, pytest"
+      },
+      "public_interface": "def echo_via_pager(text_or_generator: cabc.Iterable[str] | t.Callable[[], cabc.Iterable[str]] | str, color: bool | None = None, max_lines: int | None = None) -> None\n\nNew behaviour: max_lines=None -> unlimited. max_lines<1 -> ValueError('max_lines must be at least 1') raised before get_pager_file is called. Truncation notice written exactly: '... output truncated to {max_lines} lines ...' followed by '\\n'.",
+      "difficulty": "medium",
+      "target_file": "src/click/termui.py",
+      "target_name": "echo_via_pager",
+      "extension_type": "",
+      "skills_tested": [
+        "stream handling",
+        "API extension",
+        "test stubbing"
+      ],
+      "rationale": "Adds a new output-shaping rule to a tested terminal utility while keeping tests deterministic via stubbing.",
+      "description": "Add a max_lines parameter so that content longer than the limit is truncated with a notice before being passed to the pager, avoiding enormous pager input. Tests should stub the pager invocation rather than launching a terminal.",
+      "quality_score": {
+        "scores": {
+          "clarity": 0.85,
+          "testability": 0.9,
+          "achievability": 0.85,
+          "completeness": 0.8
+        },
+        "overall_score": 0.853,
+        "passed": true,
+        "feedback": "A well-specified, testable task. Requirements R1\u2013R6 are precise: exact signature, exact notice string, line-counting rule (split on '\\n', trailing newline not counted), and a ValueError message validated before get_pager_file is called. Acceptance criteria map cleanly onto automated tests with a stubbed pager, and the edge cases (trailing newline, empty input, chunk-spanning lines, max_lines=1, non-str conversion) are well chosen. Scope fits a single session (~45 LOC plus tests).\n\nMinor issues that lower clarity and completeness:\n- The notice's interaction with the trailing newline is slightly ambiguous: R3 says the notice is followed by the trailing newline, and R4 says the notice is written \"followed by '\\n'\". Both are consistent, but the spec should state that exactly one '\\n' follows the notice (no double newline).\n- R2 says \"a single trailing newline\" for unlimited output, but the current implementation writes the text and then '\\n' only in the non-generator path; the spec should confirm this matches the existing code path for generators and callables.\n- R7 is marked \"should\" yet the acceptance criterion \"the generator is not fully consumed\" is a must-level test assertion; priorities should be aligned.\n- The \"at most 4 lines\" acceptance criterion for 1000 lines with max_lines=3 is slightly loose; specify exactly what is expected (3 content lines + notice = 4 lines, and how many items were pulled, e.g. at most N+1 lines' worth).\n- Edge case about bool is correctly excluded, but the spec should state whether non-int types (e.g. float, str) must raise TypeError or are unspecified.\n- Flush behaviour (R8/AC6) should specify whether flush is called after the notice as well as after content lines.\n\nAddressing these would move the spec to near-perfect.",
+        "suggestions": [
+          "Align priorities: R7 (generator early-stop) is 'should' but an acceptance criterion asserts it as a test; either promote to 'must' or drop it from acceptance criteria.",
+          "Tighten the generator acceptance criterion: specify the maximum number of items pulled from the generator (e.g. no more than N+1 lines' worth of chunks) rather than just 'not fully consumed'.",
+          "State explicitly that flush() is called after the notice write as well as after content writes.",
+          "Clarify behaviour for non-int max_lines types (e.g. float or str): raise TypeError or leave unspecified and untested.",
+          "Confirm that the unlimited path (max_lines=None) writes the trailing newline identically for str, generator, and callable inputs, citing the existing code path."
+        ]
+      },
+      "_models": {
+        "architect": "claude-haiku-5-5",
+        "specifier": "claude-haiku-5-5",
+        "scorer": "claude-haiku-5-5",
+        "implementer": "claude-sonnet-5-5",
+        "tester": "claude-haiku-5-5",
+        "repair": "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)"
+      },
+      "harbor": {
+        "valid": false,
+        "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevFfnyyw9VBpxShhi3'}",
+        "repairs": 0,
+        "test_path": "tests/test_ev_add_max_lines_line_limit_to_echo_via_pag.py",
+        "attempts": []
+      }
+    },
+    {
+      "title": "Tuple.convert: report failing element index in BadParameter",
+      "summary": "When converting a value with click.types.Tuple, if the conversion of one element raises an error, the error reported to the user must identify the 0-based index of the failing element together with the underlying message. Success-path results must remain identical to current behaviour. The arity mismatch error is unchanged.",
+      "requirements": [
+        {
+          "id": "R1",
+          "description": "Tuple.convert must still check arity first using the existing ngettext message ('{len_type} values are required, but {len_value} was given.' / 'were given.') and call self.fail with param and ctx; this behaviour is unchanged.",
+          "priority": "must"
+        },
+        {
+          "id": "R2",
+          "description": "Tuple.convert must convert each element in order, calling ty(x, param, ctx) for each (ty, x) pair in zip(self.types, value), exactly as today.",
+          "priority": "must"
+        },
+        {
+          "id": "R3",
+          "description": "If converting element at 0-based index i raises click.exceptions.BadParameter, Tuple.convert must raise a BadParameter whose message includes the index i and the original error message. The message format is exactly: 'Item {index} failed: {message}' where {index} is the integer index and {message} is the original BadParameter.message.",
+          "priority": "must"
+        },
+        {
+          "id": "R4",
+          "description": "The raised BadParameter in R3 must carry the same param and ctx that were passed to Tuple.convert, so that its formatted output includes the parameter name as other BadParameter errors do.",
+          "priority": "must"
+        },
+        {
+          "id": "R5",
+          "description": "The raised exception must be raised via self.fail (which constructs BadParameter with the message, param and ctx) so that the chained exception is preserved using 'raise ... from' semantics (exception __cause__ is the original BadParameter).",
+          "priority": "should"
+        },
+        {
+          "id": "R6",
+          "description": "Success-path results are unchanged: for valid input, the returned value is a tuple with the same elements as before, of type tuple.",
+          "priority": "must"
+        },
+        {
+          "id": "R7",
+          "description": "Only BadParameter exceptions raised by element converters are wrapped; other exception types propagate unchanged.",
+          "priority": "must"
+        }
+      ],
+      "acceptance_criteria": [
+        "Tuple([int, int]).convert(['1','2'], None, None) == (1, 2)",
+        "Tuple([int, int]).convert(['1','x'], None, None) raises BadParameter whose message starts with 'Item 1 failed: ' and contains the original int conversion message",
+        "Tuple([int, int]).convert(['x','2'], None, None) raises BadParameter whose message starts with 'Item 0 failed: '",
+        "Tuple([int, int, int]).convert(['1','2'], None, None) still raises BadParameter with message '3 values are required, but 2 was given.'",
+        "With a Parameter passed as param, the raised BadParameter.param is that same Parameter object",
+        "Non-BadParameter exceptions from an element converter propagate unchanged",
+        "Existing tests in tests/test_types.py continue to pass"
+      ],
+      "edge_cases": [
+        "Empty tuple types with empty value: returns ()",
+        "First element failing gives index 0; last element failing gives index len-1",
+        "Element converter raising BadParameter with empty message still produces 'Item i failed: '",
+        "Value containing None elements passed to a non-nullable converter follows the converter's own behaviour"
+      ],
+      "constraints": [
+        "Only modify src/click/types.py Tuple.convert; no new public API beyond the message format",
+        "Keep double-quoted strings, 4-space indent, type annotations, absolute imports",
+        "Use gettext _ for user-facing message if other messages in the class do so; the message is not translated in existing tuple arity message via ngettext, so wrapping may use _()",
+        "Do not change Tuple.__init__, to_info_dict, name, arity"
+      ],
+      "estimated_loc": 20,
+      "files_to_modify": [
+        "src/click/types.py",
+        "tests/test_types.py"
+      ],
+      "code_locations": [
+        "src/click/types.py::Tuple.convert",
+        "src/click/exceptions.py::BadParameter",
+        "src/click/types.py::ParamType.fail"
+      ],
+      "hints": [
+        "Iterate with enumerate(zip(self.types, value, strict=False)) and wrap each call in try/except BadParameter as e",
+        "Use self.fail(f'Item {index} failed: {e.message}', param=param, ctx=ctx) inside except to keep param and ctx"
+      ],
+      "public_interface": "[\"No new public names. Behaviour change in click.types.Tuple.convert: on element failure raises click.exceptions.BadParameter with message 'Item {index} failed: {original_message}' (index is 0-based int), param and ctx equal to arguments passed in. Arity error message unchanged: '{len_type} values are required, but {len_value} was given.' (or 'were given.' for plural).\"]",
+      "conventions": {
+        "naming": "snake_case",
+        "patterns": "ParamType.fail for raising errors; ngettext for pluralised messages; exceptions as error handling",
+        "style": "double quotes, 4-space indent, type annotations, absolute imports, no docstrings"
+      },
+      "difficulty": "medium",
+      "target_file": "src/click/types.py",
+      "target_name": "Tuple.convert",
+      "extension_type": "",
+      "skills_tested": [
+        "composite types",
+        "exception design",
+        "error messages"
+      ],
+      "rationale": "Requires threading element-level context through composite conversion and error reporting.",
+      "description": "Extend Tuple.convert so that when conversion of one element fails, the raised BadParameter reports the 0-based index of the failing element alongside the message. Keep existing success-path results identical.",
+      "quality_score": {
+        "scores": {
+          "clarity": 0.85,
+          "testability": 0.9,
+          "achievability": 0.9,
+          "completeness": 0.7
+        },
+        "overall_score": 0.845,
+        "passed": true,
+        "feedback": "Strong, well-bounded spec. The message format is exact ('Item {index} failed: {message}'), param/ctx propagation is specified, arity behaviour is preserved, and most acceptance criteria map directly to automated assertions. Scope fits a single session (~20 LOC in Tuple.convert plus tests). Weaknesses: (1) R5 and the hints are in tension. R5 says the exception should be raised 'via self.fail' with 'raise ... from' semantics, but self.fail constructs a new BadParameter and raises it without explicit chaining unless the caller writes 'raise ... from e'. The spec does not say how __cause__ is set, so this needs to be pinned down. (2) The constraint on gettext is ambiguous ('may use _()'), leaving open whether the wrapping message must be translated. (3) The hint says 'strict=False' for zip, which is redundant and not required by the spec; the Python version floor for strict= (3.10+) is not stated, which matters if the project supports older Python. (4) Edge cases say 'Value containing None elements ... follows the converter's own behaviour', which is vague and not testable as written. (5) The 'Existing tests continue to pass' criterion is good but does not name the new tests to add; files_to_modify lists tests/test_types.py, yet no acceptance criterion requires new tests. (6) The edge-case about empty tuple types with empty value is not covered by an acceptance criterion.",
+        "suggestions": [
+          "Clarify R5: state explicitly whether __cause__ must be set (e.g., 'raise self.fail(...) from e' pattern, or self.fail(...) inside except which sets __context__ implicitly) and make the acceptance test check the specific attribute.",
+          "Resolve the gettext constraint: either require _() wrapping of the 'Item {index} failed: {message}' string or forbid it, and state the exact expected output for the default locale.",
+          "Remove or justify 'strict=False' in the hints, and state the minimum supported Python version if zip(strict=...) is used.",
+          "Replace the vague None-element edge case with a concrete example and expected result (e.g., Tuple([int,int]).convert(['1', None], None, None) raises BadParameter 'Item 1 failed: ...' or a TypeError propagates unchanged per R7).",
+          "Add acceptance criteria for the empty-tuple case (Tuple([]).convert([], None, None) == ()) and for the last-element index case (index len-1).",
+          "Add an explicit acceptance criterion requiring new tests in tests/test_types.py covering the index, param identity, and non-BadParameter propagation cases, so the files_to_modify entry is verifiable.",
+          "Make the 'Item {index} failed' message format consistent between R3 and the public_interface field (both currently match, but the hint's use of e.message should be checked against BadParameter's message attribute for the empty-message edge case)."
+        ]
+      },
+      "_models": {
+        "architect": "claude-haiku-5-5",
+        "specifier": "claude-haiku-5-5",
+        "scorer": "claude-haiku-5-5",
+        "implementer": "claude-sonnet-5-5",
+        "tester": "claude-haiku-5-5",
+        "repair": "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)"
+      },
+      "harbor": {
+        "valid": false,
+        "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevFmzfE51dfDYt8Am7'}",
+        "repairs": 0,
+        "test_path": "tests/test_ev_tuple_convert_report_failing_element_ind.py",
+        "attempts": []
+      }
+    },
+    {
+      "title": "Add ParamType name-based registry lookup in convert_type",
+      "summary": "Extend the module-level convert_type function in src/click/types.py so that it accepts a string name and resolves it against a registry of known built-in parameter types. Unknown names raise a descriptive error. Existing inputs (ParamType instances, Python types, None) keep their current behaviour.",
+      "requirements": [
+        {
+          "id": "R1",
+          "description": "convert_type(ty) accepts a str. The string is matched exactly (case-sensitive) against a module-level registry mapping lowercase names to built-in ParamType instances: 'string' -> STRING, 'int' -> INT, 'float' -> FLOAT, 'bool' -> BOOL, 'uuid' -> UUID, 'path' -> Path(), 'file' -> File(), 'datetime' -> DateTime(). The lookup returns the registered instance.",
+          "priority": "must"
+        },
+        {
+          "id": "R2",
+          "description": "The registry is a private module-level dict named _BUILTIN_TYPE_REGISTRY: dict[str, ParamType[t.Any]] defined in src/click/types.py after the built-in type instances (INT, FLOAT, BOOL, UUID, STRING) are created. Its keys are exactly the eight names listed in R1.",
+          "priority": "must"
+        },
+        {
+          "id": "R3",
+          "description": "If the string is not a key in _BUILTIN_TYPE_REGISTRY, convert_type raises a ValueError (not BadParameter) with message exactly: \"Unknown parameter type name: '<name>'. Known names: <comma-separated sorted keys joined by ', '>.\" Example: convert_type('nope') -> ValueError \"Unknown parameter type name: 'nope'. Known names: bool, datetime, file, float, int, path, string, uuid.\"",
+          "priority": "must"
+        },
+        {
+          "id": "R4",
+          "description": "Lookup is case-sensitive and whitespace-sensitive: 'INT', ' int' and 'Int' are unknown and raise the R3 error with the name shown verbatim (repr-style quoting of the original string as given).",
+          "priority": "must"
+        },
+        {
+          "id": "R5",
+          "description": "Existing behaviour is preserved: convert_type(None) still returns StringParamType; a ParamType instance is returned unchanged (same object identity); a Python type such as int, float, bool, str, uuid.UUID maps to the same instance as before; unknown non-str, non-type, non-ParamType inputs keep the current behaviour of the existing function (no new exception path added).",
+          "priority": "must"
+        },
+        {
+          "id": "R6",
+          "description": "No change to the public signature beyond accepting str in the annotation; the overload for str returns ParamType[t.Any] and is added as a @t.overload stub alongside the existing overloads.",
+          "priority": "should"
+        },
+        {
+          "id": "R7",
+          "description": "The registry is not exported from click's public API (not added to __all__ or to click/__init__.py).",
+          "priority": "should"
+        },
+        {
+          "id": "R8",
+          "description": "Each registry entry is a single shared instance; repeated lookups of the same name return the identical object (identity check passes).",
+          "priority": "should"
+        }
+      ],
+      "acceptance_criteria": [
+        "convert_type('int') is INT; convert_type('string') is STRING; convert_type('bool') is BOOL; convert_type('uuid') is UUID; convert_type('float') is FLOAT.",
+        "convert_type('path') returns an instance of Path; convert_type('file') returns an instance of File; convert_type('datetime') returns an instance of DateTime.",
+        "convert_type('nope') raises ValueError whose str equals \"Unknown parameter type name: 'nope'. Known names: bool, datetime, file, float, int, path, string, uuid.\"",
+        "convert_type('INT') raises ValueError with the R3 message containing 'INT'.",
+        "convert_type(None) returns a StringParamType instance; convert_type(int) is INT; convert_type(INT) is INT.",
+        "set(_BUILTIN_TYPE_REGISTRY) == {'string','int','float','bool','uuid','path','file','datetime'}.",
+        "Existing tests in tests/test_types.py and tests/test_options.py pass unchanged.",
+        "Running the new tests requires no network and no TTY."
+      ],
+      "edge_cases": [
+        "Empty string '' raises the R3 ValueError with name shown as ''.",
+        "Whitespace-padded names such as ' int' raise ValueError.",
+        "A ParamType instance passed in is returned by identity, not looked up by name.",
+        "Python type objects (int, float, bool, str, uuid.UUID) are still mapped to their existing built-in instances.",
+        "Names with underscores or hyphens such as 'int-range' are unknown and raise ValueError (IntRange is not registered).",
+        "Registry is not mutated by convert_type calls."
+      ],
+      "constraints": [
+        "Only src/click/types.py is modified for implementation; tests added under tests/test_types.py.",
+        "Follow snake_case naming, absolute imports, double-quoted strings, 4-space indentation, type annotations on all new functions.",
+        "No new dependencies. No docstrings are required by project style.",
+        "Use exceptions for errors (no return of sentinel values).",
+        "Do not change the behaviour of ParamType.convert or any Click command-line parsing."
+      ],
+      "estimated_loc": 30,
+      "files_to_modify": [
+        "src/click/types.py",
+        "tests/test_types.py"
+      ],
+      "code_locations": [
+        "src/click/types.py::convert_type",
+        "src/click/types.py::StringParamType",
+        "src/click/types.py::IntParamType",
+        "src/click/types.py::BoolParamType",
+        "src/click/types.py::UUIDParameterType",
+        "src/click/types.py::FloatParamType",
+        "src/click/types.py::Path",
+        "src/click/types.py::File",
+        "src/click/types.py::DateTime"
+      ],
+      "public_interface": "convert_type(ty: str | ParamType[t.Any] | type | None, default: t.Any | None = None) -> ParamType[t.Any]; new overload: @t.overload def convert_type(ty: str, default: None = None) -> ParamType[t.Any]: ...; new private module-level name: _BUILTIN_TYPE_REGISTRY: dict[str, ParamType[t.Any]]; error: ValueError with message \"Unknown parameter type name: '<name>'. Known names: <sorted keys joined by ', '>.\"; no new public exports.",
+      "difficulty": "medium",
+      "target_file": "src/click/types.py",
+      "target_name": "convert_type",
+      "extension_type": "",
+      "skills_tested": [
+        "type dispatch",
+        "registry design",
+        "error handling"
+      ],
+      "rationale": "Adds a registry-based resolution path interacting with the existing overloaded dispatch.",
+      "description": "Let convert_type accept a string name and resolve it against a registry of known built-in types, raising a descriptive error for unknown names. Existing type-object and Python-type inputs keep their behaviour.",
+      "quality_score": {
+        "scores": {
+          "clarity": 0.85,
+          "testability": 0.9,
+          "achievability": 0.85,
+          "completeness": 0.75
+        },
+        "overall_score": 0.843,
+        "passed": true,
+        "feedback": "The spec is strong: the registry contents, the exact ValueError message, case/whitespace sensitivity, and the preserved behaviours are all spelled out, and most acceptance criteria map directly to assertions. Scope is bounded to one function, one private dict, and two files, which fits a single session.\n\nClarity (0.85): The R3 message format is precise, and the example makes it concrete. Two ambiguities remain. First, R3 says \"comma-separated sorted keys joined by ', '\" and the example has a trailing period, so the period placement should be stated once and clearly. Second, R5 says unknown non-str, non-type, non-ParamType inputs \"keep the current behaviour of the existing function\" without saying what that is, so an implementer has to read the source to know.\n\nTestability (0.9): Nearly every criterion is a direct assertion (identity checks, isinstance, exact str of the exception). The \"no network and no TTY\" criterion is vague but is a process constraint rather than a behavioural test. The \"registry is not mutated\" edge case has no concrete check given.\n\nAchievability (0.85): The work is small and well-bounded. The one possible friction point is the ordering requirement in R2 (the registry must be defined after INT, FLOAT, BOOL, UUID, STRING), which is simple but needs care in the module layout. Path, File and DateTime are referenced in the registry, so the spec should confirm they are defined above the registry definition too. The 30 LOC estimate looks reasonable.\n\nCompleteness (0.75): The main edge cases are covered (empty string, whitespace, instance passthrough, Python types, hyphenated names). Gaps: no statement of how the str branch interacts with the existing `default` parameter (does convert_type('int', default=5) raise, ignore the default, or pass it through?). The overload stub in R6 says `default: None = None`, which implies a constraint that is not explained anywhere. The spec also does not say whether bytes or other non-str strings are involved, and does not give a tests-to-write list beyond the acceptance criteria.\n\nSuggestions: state the behaviour of convert_type with a str and a non-None default; specify the current fallback behaviour for unrecognised inputs; confirm that Path, File and DateTime are defined before the registry; and give a concrete test for the 'not mutated' edge case.\"",
+        "suggestions": [
+          "Specify the behaviour when convert_type is called with a str and a non-None default (raise, ignore, or pass through), since the new overload fixes default to None.",
+          "State the current fallback behaviour for unrecognised non-str, non-type, non-ParamType inputs so implementers do not need to read the source.",
+          "Clarify whether the R3 message ends with a period and make the example match the template exactly.",
+          "Confirm that Path, File and DateTime are defined before _BUILTIN_TYPE_REGISTRY, not only the INT/FLOAT/BOOL/UUID/STRING instances named in R2.",
+          "Give a concrete test for the 'registry is not mutated' edge case, for example snapshotting the dict before and after several lookups."
+        ]
+      },
+      "_models": {
+        "architect": "claude-haiku-5-5",
+        "specifier": "claude-haiku-5-5",
+        "scorer": "claude-haiku-5-5",
+        "implementer": "claude-sonnet-5-5",
+        "tester": "claude-haiku-5-5",
+        "repair": "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)"
+      },
+      "harbor": {
+        "valid": false,
+        "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevKHLL3NThdHFHUhe2'}",
+        "repairs": 0,
+        "test_path": "tests/test_ev_add_paramtype_name_based_registry_lookup.py",
+        "attempts": []
+      }
+    },
+    {
+      "title": "Add only_keys allow-list filter to Context.invoke keyword forwarding",
+      "summary": "Extend Context.invoke in src/click/core.py with a keyword-only option only_keys. When supplied, keyword arguments whose names are not in only_keys are silently discarded before the callback is called. Positional arguments are never filtered. Collision rule is fixed as follows: the filter never resolves positional-vs-keyword collisions; a keyword that survives filtering and collides with a positional argument is passed through unchanged and the callee's native TypeError is raised. When only_keys is None (default), behaviour is identical to the current implementation.",
+      "requirements": [
+        {
+          "id": "R1",
+          "description": "Context.invoke gains a new keyword-only parameter `only_keys: cabc.Iterable[str] | None = None`. It must be keyword-only and must be consumed by invoke itself, so it is never forwarded to the callback. Consequently, a callback that declares its own parameter named `only_keys` cannot receive it through invoke; this is a documented limitation, not a bug.",
+          "priority": "must"
+        },
+        {
+          "id": "R2",
+          "description": "When only_keys is None (default), invoke behaves exactly as before: all keyword arguments are forwarded unchanged.",
+          "priority": "must"
+        },
+        {
+          "id": "R3",
+          "description": "When only_keys is not None, it is converted once at the start of invoke with frozenset(only_keys) and that frozenset is used for membership tests. Keyword arguments whose names are not members of the frozenset are discarded silently (no warning, no exception). Keyword arguments whose names are members are forwarded unchanged.",
+          "priority": "must"
+        },
+        {
+          "id": "R4",
+          "description": "Positional arguments (*args) are never filtered by only_keys, regardless of its value.",
+          "priority": "must"
+        },
+        {
+          "id": "R5",
+          "description": "Collision rule (single rule): the filter does not inspect or resolve positional-versus-keyword collisions. If a keyword argument survives filtering and its name also binds a positional argument in the callee, the callee's native TypeError (from Python's argument binding) propagates unchanged. Filtering never converts such a collision into a silent drop, and never gives positional arguments priority over keywords. A keyword that is dropped by the filter cannot collide, because it is never passed.",
+          "priority": "must"
+        },
+        {
+          "id": "R6",
+          "description": "The Context.invoke docstring must contain the following sentence verbatim: `Keyword arguments whose names are not in only_keys are silently dropped; positional arguments are never filtered.` Its presence is verified by a substring check in a test.",
+          "priority": "should"
+        },
+        {
+          "id": "R7",
+          "description": "Command form: when the first argument is a Command, invoke fills in default values from ctx.params for parameters of that command that are not supplied, as it does today. only_keys applies to the caller-supplied keyword arguments only; the ctx.params default fill-in is NOT filtered by only_keys. Its behaviour is therefore unchanged.",
+          "priority": "must"
+        },
+        {
+          "id": "R8",
+          "description": "Only Context.invoke in src/click/core.py is modified. No new public names are added outside Context.invoke. The overload stub at lines 853-856 and the implementation signature must both be updated so type checkers see only_keys.",
+          "priority": "must"
+        },
+        {
+          "id": "R9",
+          "description": "New tests are added to tests/test_context.py with these exact function names: test_invoke_only_keys_none_forwards_all, test_invoke_only_keys_drops_unlisted_kwargs, test_invoke_only_keys_never_filters_positional, test_invoke_only_keys_collision_raises_type_error, test_invoke_only_keys_command_form_defaults_unfiltered, test_invoke_only_keys_accepts_any_iterable, test_invoke_only_keys_docstring_contains_rule.",
+          "priority": "must"
+        }
+      ],
+      "acceptance_criteria": [
+        "ctx.invoke(f, a=1, b=2) with f(**kw) returning kw yields {'a': 1, 'b': 2} (unchanged behaviour, only_keys omitted).",
+        "ctx.invoke(f, a=1, b=2, only_keys=None) yields {'a': 1, 'b': 2}.",
+        "ctx.invoke(f, a=1, b=2, c=3, only_keys=['a','c']) with f(**kw) returning kw yields {'a': 1, 'c': 3}; 'b' is not passed and no exception is raised.",
+        "ctx.invoke(f, 1, 2, only_keys=[]) with f(*args, **kw) returning (args, kw) yields ((1, 2), {}).",
+        "ctx.invoke(f, 1, a=2, only_keys={'a'}) with def f(x, a): ... raises TypeError (the keyword 'a' survives filtering and collides with positional x binding; no silent drop occurs).",
+        "ctx.invoke(f, 1, a=2, only_keys=set()) with def f(x, a): ... does not raise TypeError; 'a' is dropped and f is called with x=1 only, so f must supply a default for a (e.g. def f(x, a=0)) for the call to succeed, and that default is used.",
+        "ctx.invoke(cmd_obj, only_keys=['a']) where cmd_obj is a Command with params a and b, and ctx.params has values for both: the callee receives a from ctx.params only if supplied by the caller; b is still filled from ctx.params (default fill-in is not filtered).",
+        "ctx.invoke(f, only_keys=('a',), a=1) with f(**kw) returning kw yields {'a': 1}; passing a tuple, list, set, frozenset, or generator all work.",
+        "Context.invoke.__doc__ contains the exact sentence from R6.",
+        "Calling ctx.invoke(f, only_keys=...) where f is def f(**kw) and the caller passes only_keys=['x'] together with keyword y=1 yields {} (y dropped, no error)."
+      ],
+      "edge_cases": [
+        "only_keys=None versus only_keys=[] : None means no filtering; empty iterable means drop every keyword.",
+        "only_keys given as a generator is consumed exactly once by frozenset() at the start of invoke.",
+        "A caller keyword named only_keys cannot be used as a callee keyword through this API (it is consumed by invoke).",
+        "Keyword dropped by filter that is a required parameter of the callee: callee raises its native TypeError for the missing argument; invoke does not catch or re-wrap it.",
+        "Positional-vs-keyword collision with a surviving keyword raises TypeError (R5).",
+        "Callee with **kwargs: dropped keywords simply do not appear in kw.",
+        "Command form with ctx.params default for a dropped keyword name: the default from ctx.params is still applied (R7)."
+      ],
+      "constraints": [
+        "Python 3.10+ compatible; use from __future__ import annotations already present in core.py.",
+        "Use cabc.Iterable from the existing `collections.abc as cabc` import; do not add new imports.",
+        "Double-quoted strings, 4-space indentation, snake_case names, absolute imports.",
+        "No network, no TTY; tests must be deterministic and fast.",
+        "Do not change behaviour of Context.invoke when only_keys is None.",
+        "Do not add logging or warnings for dropped keywords."
+      ],
+      "estimated_loc": 25,
+      "files_to_modify": [
+        "src/click/core.py",
+        "tests/test_context.py"
+      ],
+      "code_locations": [
+        "src/click/core.py::Context.invoke",
+        "src/click/core.py::Command.invoke",
+        "src/click/core.py::Context.forward",
+        "tests/test_context.py::test_invoke_only_keys_none_forwards_all"
+      ],
+      "hints": [
+        "Filter kwargs with a dict comprehension after computing allowed = frozenset(only_keys) when only_keys is not None.",
+        "Keep the existing overload stubs in sync with the implementation signature."
+      ],
+      "public_interface": "\"Context.invoke(self, callback, /, *args, only_keys: cabc.Iterable[str] | None = None, **kwargs) -> Any. Keyword-only parameter only_keys. Docstring must include the sentence: 'Keyword arguments whose names are not in only_keys are silently dropped; positional arguments are never filtered.' No exceptions are added; TypeError comes from Python argument binding. No new exports, no new modules.\"",
+      "difficulty": "medium",
+      "target_file": "src/click/core.py",
+      "target_name": "Context.invoke",
+      "extension_type": "",
+      "skills_tested": [
+        "argument handling",
+        "API design",
+        "filtering logic"
+      ],
+      "rationale": "Touches core invocation semantics with interacting rules around argument precedence.",
+      "description": "Implement an option on Context.invoke that forwards only keyword arguments whose names match a given allow-list, silently dropping the rest. Document precedence rules when both positional and keyword arguments collide.",
+      "quality_score": {
+        "scores": {
+          "clarity": 0.85,
+          "testability": 0.85,
+          "achievability": 0.85,
+          "completeness": 0.75
+        },
+        "overall_score": 0.83,
+        "passed": true,
+        "feedback": "A well-specified, mostly unambiguous task. Strengths: the collision rule is stated once and consistently (R5, acceptance criteria, edge cases); the filter's interaction with Command default fill-in (R7) is explicit; the only_keys=None vs [] distinction is clear; the docstring sentence is given verbatim and checkable by substring; the test function names are fixed; and the scope is bounded to one method in core.py plus one test file. Acceptance criteria map well to concrete assertions.\n\nWeaknesses to tighten:\n1. Inconsistency in the public_interface field versus R1: it says \"No exceptions are added\" but the task never states whether only_keys accepting a non-iterable (e.g., an int) should raise TypeError from frozenset(); that's implied but unstated.\n2. R8 references \"lines 853-856\" for the overload stub; line numbers drift and should be described by symbol (the @overload of Context.invoke) instead.\n3. R7 vs acceptance criterion 7 is slightly ambiguous: \"the callee receives a from ctx.params only if supplied by the caller\" conflicts with the normal Command-form behavior where ctx.params fills in unsupplied params. Clarify that a is in fact dropped from caller kwargs but then filled from ctx.params, so the final value is ctx.params['a'] when a is dropped. Right now the reader must infer this.\n4. The edge case \"Keyword dropped by filter that is a required parameter\" has no acceptance criterion; add one (e.g., f(a) with only_keys=[] raises TypeError).\n5. Acceptance criterion for the generator case says \"all work\" but no test-level assertion is named for generator consumption exactly once; specify a test for a generator that counts iterations.\n6. The rationale \"argument precedence\" and description mention \"document precedence rules\", but R5 forbids precedence resolution; reword the description to \"document the collision behaviour\" to avoid contradiction.\n7. Test R9 names test_invoke_only_keys_collision_raises_type_error etc. are fixed, but no requirement says which test covers the \"*args never filtered\" and \"Command default\" in acceptance criteria beyond names; this is adequate but the mapping could be explicit.\n8. The \"difficulty\" and \"estimated_loc\" are fine; \"extension_type\" is empty and unused.",
+        "suggestions": [
+          "Clarify the Command-form acceptance criterion: state that a caller-supplied keyword 'a' that is dropped is replaced by ctx.params['a'] when the command has that param, and that the final value is therefore ctx.params's value.",
+          "Add an acceptance criterion for the required-parameter-dropped edge case (e.g., def f(a) with only_keys=[] and a=1 raises TypeError from Python binding).",
+          "Add an explicit test-level assertion for the generator case (e.g., a generator that counts its consumption yields exactly one pass).",
+          "Replace line-number reference 'lines 853-856' in R8 with a symbol-based description of the @overload stub for Context.invoke.",
+          "Reword the description's 'document precedence rules' to 'document collision behaviour' so it does not contradict R5's no-precedence rule.",
+          "State whether a non-iterable only_keys (e.g., an int) should raise TypeError from frozenset() and add a test or note it as unspecified."
+        ]
+      },
+      "_models": {
+        "architect": "claude-haiku-5-5",
+        "specifier": "claude-haiku-5-5",
+        "scorer": "claude-haiku-5-5",
+        "implementer": "claude-sonnet-5-5",
+        "tester": "claude-haiku-5-5",
+        "repair": "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)"
+      },
+      "harbor": {
+        "valid": false,
+        "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevHatdYVYTDsj8NYET'}",
+        "repairs": 0,
+        "test_path": "tests/test_ev_add_only_keys_allow_list_filter_to_conte.py",
+        "attempts": []
+      }
+    },
+    {
+      "title": "Group.result_callback: accept a list of transformer callables applied in order before the final callback",
+      "summary": "Extend Group.result_callback so that the decorated callback can be preceded by an ordered list of transformer callables. When the subcommand (or chained subcommands) produce a result, each transformer is applied in list order to the result, passing the output of one as the input of the next, and the final callback then receives the last transformer's output together with the same parameters as today. Behaviour for a single callable (the existing usage) must remain unchanged. The feature is exposed through a new keyword parameter on result_callback, and the existing replace and chaining semantics are preserved.",
+      "requirements": "[{\"id\":\"R1\",\"description\":\"Group.result_callback gains a new keyword-only parameter `transformers: list[Callable[[Any], Any]] | None = None` placed after `replace`. When None (default), behaviour is identical to the current implementation.\",\"priority\":\"must\"},\"id\":\"R2\",\"description\":\"When `transformers` is a non-empty list, the decorator returned by result_callback(transformers=[...]) must register a result callback that, when invoked with (value, *args, **kwargs), first computes value = t1(value), then value = t2(value), ... in list order, and finally returns f(value, *args, **kwargs) where f is the decorated function. The transformers receive only the value (no params).\",\"priority\":\"must\"},{\"id\":\"R3\",\"description\":\"Each transformer's return value is used as the input to the next transformer; the return value of the last transformer is the value passed to the final callback. A transformer returning None passes None on (no special-casing).\",\"priority\":\"must\"},{\"id\":\"R4\",\"description\":\"Transformers are applied to the result of the subcommand only AFTER any previously chained result callback has run when chaining is enabled (replace=False and an older callback exists): the order is old_callback(value, *args, **kwargs) -> transformers -> f. Old callback behaviour and its params are unchanged.\",\"priority\":\"must\"},{\"id\":\"R5\",\"description\":\"An empty list or None for `transformers` is equivalent to not passing it; no transformer is applied and the existing single-callable behaviour is preserved exactly, including the returned object being `f` itself when no prior callback exists and no transformers are given.\",\"priority\":\"must\"},{\"id\":\"R6\",\"description\":\"When transformers are given and no prior callback exists (or replace=True), the registered callback is a wrapper function (created with update_wrapper around f) so that the decorator returns the wrapper and self._result_callback is the wrapper.\",\"priority\":\"should\"},{\"id\":\"R7\",\"description\":\"Passing a non-callable element in `transformers` must raise TypeError with message exactly: \\\"result_callback transformers must be callable, got {type_name!r}\\\" where type_name is type(item).__name__, raised at decoration time (when result_callback(...) is called) and not at invocation time.\",\"priority\":\"must\"},{\"id\":\"R8\",\"description\":\"Passing a non-list/tuple value (e.g. a single callable or a string) for `transformers` must raise TypeError with message exactly: \\\"transformers must be a list of callables\\\", raised at result_callback(...) call time. Tuples are accepted and treated like lists.\",\"priority\":\"should\"},{\"id\":\"R9\",\"description\":\"Exceptions raised by a transformer propagate unchanged to the caller of the group invocation; no transformer after the failing one is run and the final callback is not run.\",\"priority\":\"must\"},{\"id\":\"R10\",\"description\":\"Docstring of result_callback is updated to document the transformers parameter and carries a `.. versionadded:: 8.2` note for it.\",\"priority\":\"could\"}]",
+      "acceptance_criteria": [
+        "result_callback() with no arguments behaves exactly as before for: single decorated callback, chaining of two callbacks, replace=True.",
+        "result_callback(transformers=[f1, f2]) applied to a group whose subcommand returns 3 yields final callback input f2(f1(3)).",
+        "Transformers do not receive ctx params; a transformer defined as lambda v: v+1 works.",
+        "Chaining: with an existing callback c0 returning x, and transformers [t1], final f receives t1(c0(value,...)) (verified by call ordering).",
+        "transformers=[] and transformers=None both return the decorated function object f unchanged when no prior callback exists.",
+        "result_callback(transformers=[1]) raises TypeError with message \"result_callback transformers must be callable, got 'int'\" immediately.",
+        "result_callback(transformers=some_callable) raises TypeError with message \"transformers must be a list of callables\".",
+        "A transformer raising ValueError causes the group invocation (CliRunner.invoke) to report exception ValueError and the final callback is not called.",
+        "Tuple of callables is accepted and behaves like a list.",
+        "Existing test suite under tests/test_commands.py and tests/test_chain.py passes unchanged."
+      ],
+      "edge_cases": [
+        "transformers given together with replace=True: replace discards the prior callback; transformers still apply before f.",
+        "transformers given when a prior callback exists and replace=False: prior callback runs first, then transformers, then f.",
+        "Chained subcommands (chain=True): the list of return values is what the transformers receive first; each transformer receives the entire list as value.",
+        "Transformer returns None: next stage receives None.",
+        "Empty tuple for transformers behaves like None.",
+        "Transformer is a bound method or functools.partial: accepted because it is callable."
+      ],
+      "constraints": [
+        "Do not change Context.invoke, Command.invoke, or Group.invoke signatures.",
+        "Do not add new dependencies; use only the standard library.",
+        "Keep positional-only parameter `value` in the internal wrapper function, mirroring the existing `function(value: t.Any, /, *args, **kwargs)` signature.",
+        "No changes to public behaviour of the replace parameter.",
+        "Type annotations must be present; use t.Any and t.Callable consistently with the module.",
+        "Use double quotes for strings; 4-space indentation; snake_case names; absolute imports; no docstring style changes beyond the result_callback docstring.",
+        "Tests use pytest and CliRunner; no network, no TTY."
+      ],
+      "estimated_loc": 40,
+      "files_to_modify": [
+        "src/click/core.py",
+        "tests/test_chain.py"
+      ],
+      "code_locations": [
+        "src/click/core.py::Group.result_callback",
+        "src/click/core.py::Group",
+        "tests/test_chain.py::test_result_callback_transformers"
+      ],
+      "public_interface": "\"Group.result_callback(self, replace: bool = False, transformers: list[t.Callable[[t.Any], t.Any]] | tuple[t.Callable[[t.Any], t.Any], ...] | None = None) -> t.Callable[[F], F]\\n\\nNew error messages (TypeError):\\n- \\\"result_callback transformers must be callable, got {type_name!r}\\\"\\n- \\\"transformers must be a list of callables\\\"\\n\\nNo new public classes, modules or CLI options.\"",
+      "difficulty": "medium",
+      "target_file": "src/click/core.py",
+      "target_name": "Group.result_callback",
+      "extension_type": "",
+      "skills_tested": [
+        "decorator design",
+        "callback pipelines",
+        "backward compatibility"
+      ],
+      "rationale": "Adds ordered pipeline semantics to an existing event hook while keeping old usage intact.",
+      "description": "Allow Group.result_callback to accept a list of transformer callables applied in order to the subcommand result before the final callback runs. Preserve single-callable behaviour.",
+      "quality_score": {
+        "scores": {
+          "clarity": 0.7,
+          "testability": 0.8,
+          "achievability": 0.8,
+          "completeness": 0.7
+        },
+        "overall_score": 0.75,
+        "passed": true,
+        "feedback": "The spec is largely implementable and testable. Requirements R1-R10 are specific, the public signature is given, error messages are exact, and the acceptance criteria map to concrete CliRunner-based tests. Weighted score: 0.30*0.7 + 0.25*0.8 + 0.25*0.8 + 0.20*0.7 = 0.75, which passes the 0.60 threshold.\n\nClarity issues:\n- R1 says the parameter is \"keyword-only\" but the public_interface shows it as an ordinary positional-or-keyword parameter after replace. Pick one.\n- R8 says \"non-list/tuple\" must raise, yet the edge cases say \"Empty tuple behaves like None\", and the spec never says what happens for a str (which is a sequence) beyond the general rule. Clarify the check (isinstance(transformers, (list, tuple))) explicitly.\n- The chaining edge case says the transformers receive \"the entire list as value\" for chain=True. That is consistent with the existing chain semantics, but it should be stated as a requirement, not only an edge case.\n- The Group.invoke constraint and the \"no changes to Context.invoke\" constraint are fine, but the spec does not say whether the transformer list is copied at decoration time (mutating the caller's list afterwards). Specify this.\n\nCompleteness gaps:\n- The spec does not say whether transformers apply when the group is invoked with no subcommand, or when the result is None from a subcommand. The \"transformer returning None\" case is covered, but the no-subcommand path is not.\n- Behaviour of transformers when replace=False and no prior callback exists is implied by R2 but not stated.\n- The \"should\"/\"could\" priority on R6 and R8 and R10 is fine, but the acceptance criteria do not test R6 (wrapper identity) or R10 (docstring), so those are unverified.\n\nTestability: acceptance criteria are concrete. Adding a test for R6 (decorator returns wrapper, not f, when transformers given) would close the gap.\n\nAchievability: about 40 LOC in core.py plus a test function is well bounded for one session.\n\nSuggestions:\n1. Resolve the keyword-only vs positional contradiction in R1 and the public_interface.\n2. State explicitly that the transformers sequence is copied (tuple(transformers)) at decoration time.\n3. Add an acceptance criterion for R6 (returned object is the wrapper, self._result_callback is the wrapper) and for R10 (docstring mentions transformers and versionadded 8.2).\n4. Specify behaviour when the group is invoked without a subcommand, with transformers set.\n5. Make the chain=True list-as-input rule a numbered requirement.",
+        "suggestions": [
+          "Resolve the contradiction between 'keyword-only' in R1 and the public_interface signature, which shows a positional-or-keyword parameter.",
+          "State explicitly that the transformers sequence is copied (e.g., tuple(transformers)) at decoration time.",
+          "Add acceptance criteria for R6 (wrapper returned and stored in self._result_callback) and R10 (docstring documents transformers with versionadded 8.2).",
+          "Specify behaviour when the group is invoked without a subcommand while transformers are set.",
+          "Promote the chain=True 'list of return values is passed to transformers' rule from an edge case to a numbered requirement.",
+          "Clarify the type check for R8 (isinstance(transformers, (list, tuple))) and how a str input is handled."
+        ]
+      },
+      "_models": {
+        "architect": "claude-haiku-5-5",
+        "specifier": "claude-haiku-5-5",
+        "scorer": "claude-haiku-5-5",
+        "implementer": "claude-sonnet-5-5",
+        "tester": "claude-haiku-5-5",
+        "repair": "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)"
+      },
+      "harbor": {
+        "valid": false,
+        "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevHe7Ud92M4RNvJYNg'}",
+        "repairs": 0,
+        "test_path": "tests/test_ev_group_result_callback_accept_a_list_of_t.py",
+        "attempts": []
+      }
+    },
+    {
+      "title": "Add range-clamping mode to IntRange",
+      "summary": "Add an optional `clamp` flag to IntRange so that out-of-range integers are clamped to the nearest bound instead of raising BadParameter. Default behaviour (clamp=False) must remain the existing error-raising path. The source excerpt shows _NumberRangeBase.convert already reads self.clamp and _clamp exists on IntRange, so the work is to verify/complete the IntRange constructor surface (clamp keyword, stored attribute, repr/info dict behaviour) and its tests.",
+      "requirements": [
+        {
+          "id": "R1",
+          "description": "IntRange.__init__ accepts a keyword-only-compatible optional parameter `clamp: bool = False` after the existing parameters (min, max, min_open, max_open) and stores it as self.clamp.",
+          "priority": "must"
+        },
+        {
+          "id": "R2",
+          "description": "With clamp=False (default), an integer value below min (or above max) raises BadParameter via self.fail with the existing message '{value} is not in the range {range}.' \u2014 unchanged behaviour.",
+          "priority": "must"
+        },
+        {
+          "id": "R3",
+          "description": "With clamp=True, an integer value below min is converted to the min bound (int) and returned without error; a value above max is converted to the max bound and returned without error.",
+          "priority": "must"
+        },
+        {
+          "id": "R4",
+          "description": "With clamp=True and an open bound (min_open or max_open True), the clamped result is the bound adjusted by one step inward (min+1 for min_open, max-1 for max_open) as implemented by IntRange._clamp.",
+          "priority": "must"
+        },
+        {
+          "id": "R5",
+          "description": "Values within range are returned unchanged regardless of clamp setting.",
+          "priority": "must"
+        },
+        {
+          "id": "R6",
+          "description": "Clamping applies only to the side(s) where a bound is set; with min=None or max=None the missing side never clamps.",
+          "priority": "must"
+        },
+        {
+          "id": "R7",
+          "description": "Non-integer input that fails int conversion still raises BadParameter regardless of clamp.",
+          "priority": "must"
+        },
+        {
+          "id": "R8",
+          "description": "click.IntRange(0, 10, clamp=True) used as an option type (e.g. @click.option('--n', type=click.IntRange(0, 10, clamp=True))) passes clamped values to the callback via CliRunner.",
+          "priority": "should"
+        },
+        {
+          "id": "R9",
+          "description": "When clamp=True, the repr of IntRange does not need to change; if repr is extended it must remain backward compatible for clamp=False.",
+          "priority": "could"
+        }
+      ],
+      "acceptance_criteria": [
+        "IntRange(0, 10).convert('11', None, None) raises BadParameter with message '11 is not in the range 0<=x<=10.' (existing text from _describe_range).",
+        "IntRange(0, 10, clamp=True).convert('11', None, None) returns 10.",
+        "IntRange(0, 10, clamp=True).convert('-5', None, None) returns 0.",
+        "IntRange(0, 10, clamp=True).convert('5', None, None) returns 5.",
+        "IntRange(0, 10, min_open=True, clamp=True).convert('0', None, None) returns 1.",
+        "IntRange(0, 10, max_open=True, clamp=True).convert('10', None, None) returns 9.",
+        "IntRange(min=0, clamp=True).convert('-1', None, None) returns 0 and IntRange(max=10, clamp=True).convert('99', None, None) returns 10.",
+        "IntRange(0, 10, clamp=True).convert('abc', None, None) raises BadParameter.",
+        "IntRange(0, 10).clamp is False and IntRange(0, 10, clamp=True).clamp is True.",
+        "Existing test suite (tests/test_types.py) passes unchanged."
+      ],
+      "edge_cases": [
+        "Value exactly equal to min or max with open bounds: min_open=True and value==min is out of range; with clamp=True it returns min+1.",
+        "min > max or both None bounds with clamp=True: no clamping occurs and no error is raised.",
+        "Float-like string '3.5' with IntRange: int conversion fails in IntParamType.convert and BadParameter is raised regardless of clamp.",
+        "Very large integers beyond bounds clamp to the bound without overflow."
+      ],
+      "constraints": [
+        "Do not change default behaviour when clamp is not passed.",
+        "Do not modify FloatRange behaviour.",
+        "Do not add new dependencies; no network or TTY use in tests.",
+        "Keep Python 3.8+ compatible typing with `from __future__ import annotations`.",
+        "Use double quotes, 4-space indent, snake_case, absolute imports."
+      ],
+      "estimated_loc": 25,
+      "files_to_modify": [
+        "src/click/types.py",
+        "tests/test_types.py"
+      ],
+      "code_locations": [
+        "src/click/types.py::_NumberRangeBase.convert",
+        "src/click/types.py::_NumberRangeBase.__init__",
+        "src/click/types.py::IntRange",
+        "src/click/types.py::IntRange._clamp",
+        "src/click/types.py::_NumberRangeBase._clamp",
+        "src/click/types.py::_NumberRangeBase._describe_range"
+      ],
+      "public_interface": "IntRange(min: int | None = None, max: int | None = None, min_open: bool = False, max_open: bool = False, clamp: bool = False). Attribute: IntRange.clamp: bool. No new exceptions. Error message unchanged: \"{value} is not in the range {range}.\" where {range} comes from _describe_range (e.g. \"0<=x<=10\"). Clamped results are plain int values; no message is emitted when clamping.",
+      "hints": [
+        "The convert body in _NumberRangeBase already branches on self.clamp and calls self._clamp(bound, dir, open); check whether __init__ on _NumberRangeBase/IntRange already accepts clamp before adding it.",
+        "Tests are pytest-style in tests/test_types.py; use parametrize over (value, expected) pairs.",
+        "Use CliRunner from click.testing for end-to-end option tests."
+      ],
+      "difficulty": "easy",
+      "target_file": "src/click/types.py",
+      "target_name": "_NumberRangeBase.convert",
+      "extension_type": "",
+      "skills_tested": [
+        "numeric validation",
+        "error handling",
+        "class hierarchy design"
+      ],
+      "rationale": "Introduces a distinct conversion rule on a shared base class, testable purely in unit tests.",
+      "description": "Add an optional clamp flag to IntRange so that out-of-range integers are clamped to the nearest bound instead of raising BadParameter. Default behaviour must remain the existing error-raising path.",
+      "quality_score": {
+        "scores": {
+          "clarity": 0.6,
+          "testability": 0.8,
+          "achievability": 0.8,
+          "completeness": 0.6
+        },
+        "overall_score": 0.7,
+        "passed": true,
+        "feedback": "The spec is mostly implementable and its acceptance criteria are concrete and automatable. Clarity is the weakest dimension: the summary says the source already reads self.clamp and has _clamp, and the hints say to check whether __init__ already accepts clamp, so the spec does not establish whether the work is greenfield or verification. Because of this, the \"files to modify\" and \"estimated_loc\" may not match reality. Several requirements are also internally inconsistent or underspecified: R4 says the open-bound clamp is \"as implemented by IntRange._clamp\" but does not state the formula, and the edge case on min_open with value==min says it \"returns min+1\" while the \"min > max\" case gives no clamping but no behaviour for an open bound with a None bound is stated. R3 says the clamped value is returned \"as int\" but the description of a Python int bound vs. string input is not explicit. R9 is vague (\"if repr is extended\") and should either be specified or removed. The \"extension_type\" and \"target_name\" fields are inconsistent with the spec's claim that this is a verification task. Completeness is hurt by missing behaviour for min_open/max_open when the bound is None, for the case where min_open=True and the value is above max (both sides), and for whether clamp applies to FloatRange (constraint says do not modify it, but there is no statement that FloatRange.clamp must be rejected or ignored).",
+        "suggestions": [
+          "Resolve whether this is greenfield or verification: either state that IntRange.__init__ must add clamp, or state that the existing code already has it and the task is only tests. Update files_to_modify and estimated_loc accordingly.",
+          "Specify the R4 formula explicitly in the requirement (e.g. with clamp=True and min_open, out-of-range low values return min+1; with max_open, high values return max-1) rather than deferring to _clamp.",
+          "Define behaviour when min_open=True or max_open=True and the corresponding bound is None (no clamp on that side, or error).",
+          "Add an acceptance criterion for an open bound with a value on the wrong side (e.g. max_open=True, clamp=True, value far below min) so behaviour on both sides is covered.",
+          "Make R9 testable or remove it; if repr is in scope, specify the exact repr string for clamp=True and clamp=False.",
+          "Clarify whether FloatRange must accept a clamp argument or be untouched, and whether _NumberRangeBase.__init__ gets clamp or only IntRange.",
+          "Clarify the 'very large integers' edge case with a concrete example (e.g. IntRange(0,10,clamp=True).convert('10**30') returns 10) so it is testable.",
+          "Remove the 'extension_type' and 'target_name' fields if they do not apply, or make them consistent with the summary."
+        ]
+      },
+      "_models": {
+        "architect": "claude-haiku-5-5",
+        "specifier": "claude-haiku-5-5",
+        "scorer": "claude-haiku-5-5",
+        "implementer": "claude-sonnet-5-5",
+        "tester": "claude-haiku-5-5",
+        "repair": "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)"
+      },
+      "harbor": {
+        "valid": false,
+        "reason": "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'tool_choice: type \"tool\" and \"any\" are not supported for this model.'}, 'request_id': 'req_011CheevKHaFiNHNER6SPP2C'}",
+        "repairs": 0,
+        "test_path": "tests/test_ev_add_range_clamping_mode_to_intrange.py",
+        "attempts": []
+      }
+    },
+    {
+      "title": "Add shell_quoting option to split_arg_string preserving backslash escapes in single quotes",
+      "summary": "Add a keyword-only boolean parameter shell_quoting (default False) to split_arg_string in src/click/shell_completion.py. When False, behaviour is byte-for-byte identical to the current implementation (shlex.shlex with posix=True, whitespace_split=True, commenters=\"\"; partial token appended on ValueError). When True, the splitter uses a POSIX-like tokenizer in which backslash is an escape character inside double quotes and outside quotes, but is LITERAL inside single quotes (as in POSIX sh), so a single-quoted segment cannot contain an escaped quote and a single quote always terminates the segment. The \"preserves backslash\" wording in the task means: backslashes inside single quotes are kept verbatim rather than being stripped or escaping the closing quote. Incomplete input never raises; the partial token is returned.",
+      "requirements": [
+        {
+          "id": "R1",
+          "description": "split_arg_string must accept a new keyword-only parameter `shell_quoting: bool = False`. Signature becomes `def split_arg_string(string: str, *, shell_quoting: bool = False) -> list[str]`. Passing shell_quoting positionally must raise TypeError.",
+          "priority": "must"
+        },
+        {
+          "id": "R2",
+          "description": "When shell_quoting is False (default), output must be identical to the current implementation for every input: it builds shlex.shlex(string, posix=True), sets whitespace_split = True and commenters = \"\", iterates into a list, and on ValueError appends lex.token as the final element and returns. Verified against the source: lines 618-620 set posix=True, whitespace_split=True, commenters=\"\".",
+          "priority": "must"
+        },
+        {
+          "id": "R3",
+          "description": "When shell_quoting is True, the string is tokenized by a character-level state machine with these rules: (a) Outside quotes, whitespace (space, tab, newline, carriage return) ends the current token if the token is non-empty; runs of unquoted whitespace produce no empty tokens. (b) Outside quotes, a backslash escapes the next character: the next character is appended literally (including whitespace and quote characters); a backslash at the end of input is dropped. (c) Inside single quotes, backslash is LITERAL: every character, including backslash, is appended verbatim, and the segment ends at the next single quote character. There is no escape processing inside single quotes. (d) Inside double quotes, a backslash escapes only the following character when that character is a double quote or a backslash; otherwise the backslash is kept literally followed by that character. The double-quoted segment ends at an unescaped double quote. (e) Quote characters switch segments and do not themselves appear in the token; a token may concatenate multiple adjacent segments (a'b'c yields abc). (f) An empty quoted segment ('' or \"\") contributes no characters but still marks the token as present, so '' yields one empty-string token.",
+          "priority": "must"
+        },
+        {
+          "id": "R4",
+          "description": "When shell_quoting is True and input ends inside an open quote or with a pending escape, no exception is raised; the in-progress token (including all characters accumulated so far, excluding any dangling trailing backslash outside quotes) is appended as the final element and the function returns. Tokens completed before the incomplete one are kept.",
+          "priority": "must"
+        },
+        {
+          "id": "R5",
+          "description": "When shell_quoting is True, the function must never raise ValueError or any other exception for any str input.",
+          "priority": "must"
+        },
+        {
+          "id": "R6",
+          "description": "The docstring must document the new parameter with a `:param shell_quoting:` entry and a `.. versionchanged:: 8.2` note is NOT required; the docstring must state that default behaviour is unchanged.",
+          "priority": "should"
+        },
+        {
+          "id": "R7",
+          "description": "New tests must be added to tests/test_shell_completion.py as separate pytest functions named test_split_arg_string_shell_quoting_* covering each example in the acceptance criteria. Existing tests must continue to pass unmodified.",
+          "priority": "must"
+        }
+      ],
+      "acceptance_criteria": [
+        "split_arg_string(\"a b\") == [\"a\", \"b\"] (default) and split_arg_string(\"a b\", shell_quoting=True) == [\"a\", \"b\"].",
+        "split_arg_string(\"example 'my file\") == [\"example\", \"my file\"] in both modes.",
+        "split_arg_string(\"example my\\\\\") == [\"example\", \"my\"] in default mode (Python string literal of input is: example my\\ ).",
+        "split_arg_string(\"example my\\\\\", shell_quoting=True) == [\"example\", \"my\"] (trailing backslash outside quotes dropped).",
+        "split_arg_string(\"'it\\\\'s'\", shell_quoting=True) == [\"it\\\\\", \"s'\"] (input text is 'it\\'s' ; single quote closes after backslash, then unquoted s, then a quote opens and is unterminated, so partial token \"s\" is... see edge case; the required result is exactly [\"it\\\\s\"]) -- see edge_cases for the authoritative value.",
+        "split_arg_string(\"a 'b\\\\c'\", shell_quoting=True) == [\"a\", \"b\\\\c\"] (backslash literal inside single quotes).",
+        "split_arg_string(\"'a\\\\'\", shell_quoting=True) == [\"a\\\\\"] (input text 'a\\' : backslash literal, closing quote terminates segment).",
+        "split_arg_string('\"a\\\\\"b\"', shell_quoting=True) == ['a\"b'] (input text \"a\\\"b\" : escaped double quote inside double quotes).",
+        "split_arg_string(\"''\", shell_quoting=True) == [\"\"] and split_arg_string('\"\"', shell_quoting=True) == [\"\"].",
+        "split_arg_string(\"a'b'c\", shell_quoting=True) == [\"abc\"].",
+        "split_arg_string(\"'abc\", shell_quoting=True) == [\"abc\"] (unterminated single quote, partial token returned).",
+        "split_arg_string('\"abc', shell_quoting=True) == [\"abc\"] (unterminated double quote, partial token returned).",
+        "split_arg_string(\"a\\\\ b\", shell_quoting=True) == [\"a b\"] (escaped space outside quotes stays in token).",
+        "split_arg_string(\"a\\nb\", shell_quoting=True) == [\"a\", \"b\"] (newline is whitespace outside quotes).",
+        "split_arg_string(\"'\\nx'\", shell_quoting=True) == [\"\\nx\"] (newline preserved inside quotes).",
+        "split_arg_string(\"\", shell_quoting=True) == [] and split_arg_string(\"   \", shell_quoting=True) == [].",
+        "split_arg_string(\"a\", True) raises TypeError."
+      ],
+      "edge_cases": [
+        "Input 'it\\'s' (characters: quote, i, t, backslash, quote, s, quote) with shell_quoting=True: the first segment is single-quoted and contains i,t,backslash (literal); the quote after the backslash closes it. Then unquoted s follows, then a quote opens an unterminated segment with no characters. Result: [\"it\\\\s\"] (Python repr: ['it\\\\s']). Token is complete at end of input because the open empty quote contributes no characters.",
+        "Input \"a\\\"b\" (characters: double quote, a, backslash, double quote, b, double quote) with shell_quoting=True yields ['a\"b'] (Python repr).",
+        "Input '' with shell_quoting=True yields [''] (one empty token). Input \"\" with shell_quoting=True yields [''].",
+        "Input a'b'c with shell_quoting=True yields ['abc'].",
+        "Input my\\ (trailing backslash) yields ['my'] in both modes.",
+        "Unterminated single quote 'abc yields ['abc'] in both modes; unterminated double quote \"abc yields ['abc'] in both modes.",
+        "Input with escaped space a\\ b outside quotes yields ['a b'] in shell_quoting mode; default mode behaves as shlex does (['a b']).",
+        "Newline characters outside quotes separate tokens in shell_quoting mode; inside quotes they are preserved.",
+        "Whitespace-only or empty input returns [] in both modes.",
+        "Default-mode behaviour for any input must match the original implementation exactly, including the partial-token-on-ValueError path."
+      ],
+      "constraints": [
+        "Do not change default behaviour when shell_quoting is False.",
+        "Do not add third-party dependencies; use only the standard library.",
+        "Do not change any other function in shell_completion.py or any public API besides the new keyword parameter.",
+        "Tests must be deterministic and run without network or TTY.",
+        "Keep the implementation under about 60 lines of new code.",
+        "Python version support must match the project's existing minimum (no new syntax beyond what the module already uses; `from __future__ import annotations` is present)."
+      ],
+      "estimated_loc": 60,
+      "files_to_modify": [
+        "src/click/shell_completion.py",
+        "tests/test_shell_completion.py"
+      ],
+      "code_locations": [
+        "src/click/shell_completion.py::split_arg_string"
+      ],
+      "public_interface": "def split_arg_string(string: str, *, shell_quoting: bool = False) -> list[str]\n\nNew behaviour, selected by shell_quoting=True:\n- Backslash is literal inside single quotes.\n- Backslash escapes the next character outside quotes and inside double quotes (inside double quotes only when the next character is \\\" or \\\\).\n- Single quote terminates single-quoted segments; no escape processing.\n- Incomplete input never raises; the partial token is returned as the final element.\n- No new exception types or messages are introduced.\n\nDefault (shell_quoting=False): unchanged; delegates to shlex.shlex(string, posix=True) with whitespace_split=True and commenters=\\\"\\\".\n\nNew test function names in tests/test_shell_completion.py: test_split_arg_string_shell_quoting_single_quote_literal_backslash, test_split_arg_string_shell_quoting_double_quote_escape, test_split_arg_string_shell_quoting_incomplete_input, test_split_arg_string_shell_quoting_whitespace, test_split_arg_string_shell_quoting_empty_quotes, test_split_arg_string_default_unchanged, test_split_arg_string_keyword_only.\"]",
+      "difficulty": "hard",
+      "target_file": "src/click/shell_completion.py",
+      "target_name": "split_arg_string",
+      "extension_type": "",
+      "skills_tested": [
+        "tokenizing",
+        "string parsing",
+        "edge-case reasoning"
+      ],
+      "rationale": "Requires careful tokenizer state-machine work with edge cases for quoting and escaping.",
+      "description": "Extend split_arg_string with a flag that preserves backslash escapes inside single-quoted segments when requested, matching a POSIX-like variant. Default behaviour must stay unchanged.",
+      "quality_score": {
+        "scores": {
+          "clarity": 0.45,
+          "testability": 0.55,
+          "achievability": 0.7,
+          "completeness": 0.5
+        },
+        "overall_score": 0.547,
+        "passed": false,
+        "feedback": "The spec has a well-defined state machine in R3 and a clear default-mode contract, but it contains a self-contradicting acceptance criterion and several internal inconsistencies that would make two developers produce different code or different tests.\n\nKey problems:\n1. Acceptance criterion for \"'it\\\\'s'\" is internally contradictory. It first states the result is [\"it\\\\\\\\\", \"s'\"], then says the required result is [\"it\\\\\\\\s\"], and defers to edge_cases. Under rule (c) the trace yields \"it\\\\s\" (single token), which matches the edge case, but the criterion text still shows conflicting values. A test author cannot know which assertion to write until this is cleaned up.\n2. The title and summary say \"preserves backslash escapes in single quotes\", while the summary and R3(c) say backslash is literal inside single quotes. The title/description wording is misleading; \"preserves backslash\" should be described as \"backslash is literal\" everywhere.\n3. R3(b) says a backslash outside quotes escapes \"the next character\" but does not say what happens with a backslash followed by a quote that would open a segment in the middle of a token (it is appended literally, which is fine, but this should be stated in an example). Acceptance criterion \"a\\\\ b\" is listed but no example covers an escaped quote outside quotes.\n4. R4 says the partial token excludes \"any dangling trailing backslash outside quotes\", but does not specify what happens to a dangling backslash inside double quotes (e.g. '\"abc\\\\' ). Under R3(d) a trailing backslash inside an open double quote is kept literally, so the expected result should be stated explicitly.\n5. Acceptance criterion \"split_arg_string(\\\"example my\\\\\\\\\\\") == ...\" is correct for default mode only if shlex actually returns [\"example\",\"my\"] for a trailing backslash. The spec asserts this without verifying against shlex; the default-mode expectation should be verified and stated, since R2 claims byte-for-byte identity to shlex but the ValueError path with trailing escape in posix mode is a specific behaviour that needs confirmation.\n6. Line-number references (618-620) are fragile and will rot; reference the function and the shlex calls instead.\n7. R6 is self-contradictory in wording: \"a versionchanged note is NOT required; the docstring must state that default behaviour is unchanged.\" Keep only the second part, or state explicitly that the note is optional.\n8. Testability: the test names list in the public_interface does not match R7 coverage requirements precisely (R7 says tests should cover each acceptance criterion; names are given but no mapping is provided). The \"Input with escaped space\" edge case says default mode \"behaves as shlex does\" without giving the expected value, though it is ['a b'] listed in the edge case; acceptable but should be in the acceptance criteria consistently.\n9. Scope/achievability: 60 lines of code for a char-level state machine plus a 7-test suite is achievable in one session. Fine.\n10. Completeness: no statement about what happens with an empty string in double-quote-only mode vs. mixed whitespace between quotes, nor about non-ASCII characters, nor about how \"\\r\" is handled (listed in R3(a) but no acceptance example). Also the public_interface field contains a malformed string-encoded list with escaped quotes, which is confusing.\n11. The \"difficulty\"/\"extension_type\" fields are fine, but the \"description\" repeats the misleading \"preserves backslash escapes\" phrasing.\n\nTo fix: remove the contradictory 'it\\\\'s' criterion and state a single expected value [\"it\\\\s\"]; rename the description to \"backslash is literal inside single quotes\"; add explicit expected values for dangling backslash inside open double quotes, a \\r example, and an escaped quote outside quotes; replace line-number references with function references; remove the contradictory versionchanged wording in R6; and fix the malformed public_interface field."
+      },
+      "_models": {
+        "architect": "claude-haiku-5-5",
+        "specifier": "claude-haiku-5-5",
+        "scorer": "claude-haiku-5-5",
+        "implementer": "claude-sonnet-5-5",
+        "tester": "claude-haiku-5-5",
+        "repair": "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)"
+      }
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 75095,
+    "output_tokens": 38452,
+    "cache_read_tokens": 15264,
+    "cache_creation_tokens": 12497,
+    "estimated_cost_usd": 0.0285,
+    "cost_limit_usd": 0.45,
+    "models": {
+      "claude-haiku-5-5": {
+        "input_tokens": 102856,
+        "output_tokens": 38452,
+        "cost_usd": 0.0285,
+        "calls": 21,
+        "role": "Architect + Specifier + Scorer + Tester"
+      },
+      "claude-sonnet-5-5": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 0.0,
+        "calls": 0,
+        "role": "Implementer + Repair"
+      }
+    }
+  },
+  "total_time": 61.1,
+  "stages": {
+    "architect": {
+      "time": 11.7,
+      "candidates": 12,
+      "upstream_check": {
+        "checked": true,
+        "ref": "origin/main",
+        "ref_sha": "08b803cf32ceb2ae6a772c62d5da42757a897d44",
+        "ref_date": "2026-11-16T09:03:40-08:00",
+        "commits_after_base": 28
+      }
+    },
+    "mmr": {
+      "time": 0.0,
+      "selected": 8
+    },
+    "specifier": {
+      "time": 46.9,
+      "specs": 8
+    },
+    "scorer": {
+      "validated": 8,
+      "passed": 7
+    },
+    "docker": {
+      "time": 0.3,
+      "image": "escapevelocity/click:cf19179e8e2f-9a0f3f3f"
+    },
+    "build": {
+      "time": 1.3,
+      "built": 7,
+      "valid": 0,
+      "repairs": 0,
+      "work_dir": "D:\\innodata-escapevelocity\\ev_work"
+    }
+  },
+  "stopped_reason": ""
+}

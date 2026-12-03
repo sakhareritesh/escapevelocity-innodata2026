@@ -1,0 +1,8 @@
+# Harbor task packages run inside Linux containers: keep LF line endings on every
+# platform (a CRLF test.sh / solve.sh / patch.diff breaks in the container).
+harbor_output/** text eol=lf
+*.sh            text eol=lf
+*.diff          text eol=lf
+*.patch         text eol=lf
+Dockerfile      text eol=lf
+*.toml          text eol=lf

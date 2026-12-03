@@ -1,21 +1,33 @@
-"""Pipeline orchestrator -- coordinates Architect -> MMR -> Specifier -> Scorer -> Implementer -> Tester."""
+"""Pipeline orchestrator.
+
+    Architect -> MMR diversity -> Specifier -> Quality Scorer      (spec stage, cheap model)
+    -> Builder per task: Implementer -> Tester -> Docker calibration
+       -> Repair (from real pytest output) -> Mutation testing     (build stage)
+
+The run oversamples candidates and builds them in waves until ``harbor_target``
+tasks are proven valid in Docker, the candidates run out, or the budget cap
+would be passed.
+"""
 
 from __future__ import annotations
 
 import logging
+import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable
 
+from escapevelocity.specnorm import normalize_spec
+
 from .architect import select_tasks
+from .budget import BudgetExceeded, CostGuard
 from .claude_client import ClaudeClient
-from .implementer import generate_implementation
 from .llm_client import create_client
 from .mmr import mmr_select
 from .scorer import score_task
 from .specifier import generate_spec
-from .test_scorer import score_tests
-from .tester import generate_tests
 
 logger = logging.getLogger(__name__)
 
@@ -27,30 +39,54 @@ class PipelineEvent:
     status: str          # started | progress | completed | error
     message: str
     data: dict | None = None
-    progress: float = 0.0  # 0-1 within stage
+    progress: float = 0.0
 
 
 @dataclass
 class PipelineConfig:
     num_tasks: int = 5
+    harbor_target: int = 5
+    oversample: int = 3              # extra candidates kept as spares
     mmr_lambda: float = 0.6
     quality_threshold: float = 0.6
-    max_regenerations: int = 2
-    max_test_refinements: int = 3
-    test_quality_threshold: float = 0.6
-    model: str = "claude-sonnet-5-5"
+    max_regenerations: int = 1
+    model: str = "claude-haiku-5-5"
     scorer_model: str = "claude-haiku-5-5"
+    implementer_model: str | None = "claude-sonnet-5-5"
     provider: str = "claude"
     scorer_provider: str | None = None
     scorer_api_key: str | None = None
+    repo_path: str = ""
+    validate: bool = True            # build + prove tasks in Docker
+    repo_key: str = ""               # starter repo config (click / zod / jsoncpp)
+    base_commit: str = ""            # full 40-char SHA
+    work_dir: str = ""               # staging area for candidate packages
+    build_workers: int = 3
+    max_repairs: int = 2
+    min_fail_to_pass: int = 3
+    max_mutants: int = 6
+    cost_limit_usd: float = 0.45
+    resume: dict | None = None       # saved `ev generate --output` payload to continue from
+    recheck: bool = False            # with resume: re-prove saved tasks in Docker (no model calls)
+    use_docker: bool = True          # kept for CLI compatibility
 
 
 @dataclass
 class PipelineResult:
-    tasks: list[dict] = field(default_factory=list)
+    tasks: list[dict] = field(default_factory=list)        # proven tasks, best first
+    candidates: list[dict] = field(default_factory=list)   # everything that was specified
     token_usage: dict = field(default_factory=dict)
     total_time: float = 0.0
     stages: dict = field(default_factory=dict)
+    stopped_reason: str = ""
+    prior_cost_usd: float = 0.0                              # spend of a resumed earlier run
+    prior_models: dict = field(default_factory=dict)         # model usage of that earlier run
+
+
+def _make_client(provider: str, api_key: str, model: str):
+    if provider == "claude":
+        return ClaudeClient(api_key=api_key, model=model)
+    return create_client(provider, api_key, model=model)
 
 
 def run_pipeline(
@@ -59,333 +95,323 @@ def run_pipeline(
     config: PipelineConfig | None = None,
     on_event: Callable[[PipelineEvent], None] | None = None,
 ) -> PipelineResult:
-    """Run the full LLM pipeline and return validated task packages.
-
-    ``on_event`` is called with progress updates (for Rich display or SSE).
-    """
-    if config is None:
-        config = PipelineConfig()
+    config = config or PipelineConfig()
 
     def emit(stage: str, status: str, message: str, **kw):
         if on_event:
             on_event(PipelineEvent(stage=stage, status=status, message=message, **kw))
 
-    if config.provider == "claude":
-        client = ClaudeClient(api_key=api_key, model=config.model)
-    else:
-        client = create_client(config.provider, api_key, model=config.model)
-
+    # ── Clients and budget ──────────────────────────────────────
+    client = _make_client(config.provider, api_key, config.model)
     scorer_provider = config.scorer_provider or config.provider
-    scorer_key = config.scorer_api_key or api_key
-    if scorer_provider == "claude":
-        scorer_client = ClaudeClient(api_key=scorer_key, model=config.scorer_model)
+    if scorer_provider == config.provider and config.scorer_model == config.model:
+        scorer_client = client
     else:
-        scorer_client = create_client(scorer_provider, scorer_key, model=config.scorer_model)
+        scorer_client = _make_client(scorer_provider, config.scorer_api_key or api_key, config.scorer_model)
+    impl_model = config.implementer_model or config.model
+    impl_client = client if impl_model == config.model else _make_client(config.provider, api_key, impl_model)
+
+    clients: list = []
+    for c in (client, scorer_client, impl_client):
+        if all(c is not x for x in clients):
+            clients.append(c)
+    guard = CostGuard(config.cost_limit_usd, clients)
+
+    roles: dict[int, list[str]] = {}
+    def add_role(c, role):
+        roles.setdefault(id(c), [])
+        if role not in roles[id(c)]:
+            roles[id(c)].append(role)
+
     result = PipelineResult()
     t_start = time.time()
-
-    ep_count = analysis.get("extension_point_count", 0)
-    lang_count = len(analysis.get("language_breakdown", {}))
-
-    # ── Stage 1: Architect ──────────────────────────────────────
-    emit("architect", "started",
-         f"Reading codebase analysis ({ep_count} extension points, {lang_count} languages)")
-    t1 = time.time()
+    target = max(1, config.harbor_target)
+    n_candidates = target + max(0, config.oversample)
+    models_used = {
+        "architect": config.model, "specifier": config.model, "scorer": config.scorer_model,
+        "implementer": impl_model, "tester": config.model,
+        "repair": impl_model if impl_model == config.model else f"{config.model} (tests) / {impl_model} (code)",
+    }
 
     try:
-        request_count = min(config.num_tasks * 2, max(config.num_tasks, ep_count))
-        candidates = select_tasks(analysis, client, num_tasks=request_count)
-        emit("architect", "completed",
-             f"Selected {len(candidates)} task candidates", progress=1.0)
-    except Exception as exc:
-        emit("architect", "error", f"Architect failed: {exc}")
-        logger.exception("Architect agent failed")
-        raise
+        if not config.resume:
+            # ── Stage 1: Architect ──────────────────────────────────
+            ep_count = analysis.get("extension_point_count", 0)
+            emit("architect", "started",
+                 f"Reading {ep_count} ranked extension points and the public API")
+            t1 = time.time()
+            add_role(client, "Architect")
+            candidates = select_tasks(
+                analysis, client, num_tasks=min(n_candidates + 4, max(n_candidates, ep_count)),
+                repo_path=config.repo_path, guard=guard,
+            )
+            emit("architect", "completed", f"Proposed {len(candidates)} feature ideas", progress=1.0)
+            result.stages["architect"] = {"time": round(time.time() - t1, 1), "candidates": len(candidates),
+                                          "upstream_check": analysis.get("_upstream", {})}
+            up = analysis.get("_upstream") or {}
+            if up.get("checked"):
+                emit("architect", "progress",
+                     f"Novelty: excluded {up.get('commits_after_base', 0)} upstream commits after the base "
+                     f"({up.get('ref')} @ {str(up.get('ref_sha', ''))[:8]})")
+            if not candidates:
+                result.stopped_reason = "architect returned no candidates"
+                return result
 
-    result.stages["architect"] = {
-        "time": round(time.time() - t1, 1),
-        "candidates": len(candidates),
-    }
+            # ── Stage 2: MMR diversity ──────────────────────────────
+            emit("mmr", "started", f"Picking {n_candidates} diverse candidates (lambda={config.mmr_lambda})")
+            t2 = time.time()
+            ep_scores = {
+                f"{ep.get('file', '')}:{ep.get('name', '')}": ep.get("score", 0.5)
+                for ep in analysis.get("extension_points", [])
+            }
+            for c in candidates:
+                c["score"] = ep_scores.get(f"{c.get('target_file', '')}:{c.get('target_name', '')}", 0.5)
+            diverse = mmr_select(candidates, k=n_candidates, lambda_=config.mmr_lambda)
+            for c in diverse:
+                emit("mmr", "progress", f"{c.get('title', '?')}  [{c.get('difficulty', '?')}]")
+            emit("mmr", "completed", f"Selected {len(diverse)} diverse candidates", progress=1.0)
+            result.stages["mmr"] = {"time": round(time.time() - t2, 1), "selected": len(diverse)}
 
-    if not candidates:
-        emit("architect", "error", "No candidates returned -- analysis may be empty")
-        result.total_time = round(time.time() - t_start, 1)
-        return result
+            # ── Stage 3+4: Specifier and Scorer (parallel per task) ─
+            emit("specifier", "started",
+                 f"Writing source-grounded specs for {len(diverse)} candidates (in parallel)")
+            t3 = time.time()
+            add_role(client, "Specifier")
+            add_role(scorer_client, "Scorer")
 
-    # ── Stage 2: MMR Diversity ──────────────────────────────────
-    emit("mmr", "started",
-         f"Applying MMR diversity filter (lambda={config.mmr_lambda})")
-    t2 = time.time()
-
-    ep_scores = {
-        (ep.get("file", "") + ":" + ep.get("name", "")): ep.get("score", 0.5)
-        for ep in analysis.get("extension_points", [])
-    }
-    for c in candidates:
-        key = c.get("target_file", "") + ":" + c.get("target_name", "")
-        c["score"] = ep_scores.get(key, 0.5)
-
-    diverse_tasks = mmr_select(candidates, k=config.num_tasks, lambda_=config.mmr_lambda)
-
-    emit("mmr", "completed",
-         f"Selected {len(diverse_tasks)} diverse tasks", progress=1.0)
-    result.stages["mmr"] = {
-        "time": round(time.time() - t2, 1),
-        "selected": len(diverse_tasks),
-    }
-
-    # ── Stage 3: Specifier ──────────────────────────────────────
-    total_specs = len(diverse_tasks)
-    emit("specifier", "started",
-         f"Generating requirements for {total_specs} tasks")
-    t3 = time.time()
-
-    task_specs: list[dict] = []
-    for i, task in enumerate(diverse_tasks):
-        progress = (i + 1) / total_specs
-        emit("specifier", "progress",
-             f"Writing spec {i + 1}/{total_specs}: {task.get('title', '?')}",
-             progress=progress)
-        try:
-            spec = generate_spec(task, analysis, client)
-            task_specs.append(spec)
-        except Exception as exc:
-            emit("specifier", "error",
-                 f"Specifier failed for task {i + 1}: {exc}")
-            logger.warning("Specifier failed for %s: %s", task.get("title"), exc)
-
-    emit("specifier", "completed",
-         f"Generated {len(task_specs)} specifications", progress=1.0)
-    result.stages["specifier"] = {
-        "time": round(time.time() - t3, 1),
-        "specs": len(task_specs),
-    }
-
-    # ── Stage 4: Quality Scorer ─────────────────────────────────
-    emit("scorer", "started",
-         f"Validating {len(task_specs)} task specifications")
-    t4 = time.time()
-
-    validated: list[dict] = []
-    for i, spec in enumerate(task_specs):
-        progress = (i + 1) / len(task_specs) if task_specs else 1.0
-        emit("scorer", "progress",
-             f"Scoring task {i + 1}/{len(task_specs)}: {spec.get('title', '?')}",
-             progress=progress)
-
-        current_spec = spec
-        passed = False
-        for regen in range(config.max_regenerations + 1):
-            try:
-                score_result = score_task(current_spec, scorer_client)
-                overall = score_result.get("overall_score", 0)
-                passed = score_result.get("passed", overall >= config.quality_threshold)
-
-                if passed:
-                    current_spec["quality_score"] = score_result
-                    validated.append(current_spec)
-                    emit("scorer", "progress",
-                         f"Task {i + 1}: PASSED ({overall:.2f})",
-                         progress=progress)
-                    break
-
-                if regen < config.max_regenerations:
-                    emit("scorer", "progress",
-                         f"Task {i + 1}: FAILED ({overall:.2f}) -- regenerating "
-                         f"({regen + 1}/{config.max_regenerations})",
-                         progress=progress)
-                    task_with_feedback = dict(diverse_tasks[i])
-                    task_with_feedback["_regen_feedback"] = score_result.get("feedback", "")
-                    task_with_feedback["_regen_suggestions"] = score_result.get("suggestions", [])
-                    current_spec = generate_spec(task_with_feedback, analysis, client)
-                else:
-                    emit("scorer", "progress",
-                         f"Task {i + 1}: FAILED after {config.max_regenerations} "
-                         f"regenerations -- including with low score",
-                         progress=progress)
-                    current_spec["quality_score"] = score_result
-                    validated.append(current_spec)
-
-            except Exception as exc:
-                emit("scorer", "error", f"Scorer failed for task {i + 1}: {exc}")
-                logger.warning("Scorer error: %s", exc)
-                current_spec["quality_score"] = {
-                    "overall_score": 0,
-                    "passed": False,
-                    "error": str(exc),
-                }
-                validated.append(current_spec)
-                break
-
-    passed_count = sum(
-        1 for t in validated
-        if t.get("quality_score", {}).get("passed", False)
-    )
-    emit("scorer", "completed",
-         f"Validated {len(validated)} tasks ({passed_count} passed quality gate)",
-         progress=1.0)
-    result.stages["scorer"] = {
-        "time": round(time.time() - t4, 1),
-        "validated": len(validated),
-        "passed": passed_count,
-    }
-
-    # ── Stage 5: Implementer ───────────────────────────────────
-    emit("implementer", "started",
-         f"Generating reference implementations for {len(validated)} tasks")
-    t5 = time.time()
-
-    implemented: list[dict] = []
-    for i, spec in enumerate(validated):
-        progress = (i + 1) / len(validated) if validated else 1.0
-        emit("implementer", "progress",
-             f"Implementing task {i + 1}/{len(validated)}: {spec.get('title', '?')}",
-             progress=progress)
-        try:
-            impl = generate_implementation(spec, analysis, client)
-            spec["implementation"] = impl
-            implemented.append(spec)
-            file_count = len(impl.get("files", []))
-            emit("implementer", "progress",
-                 f"Task {i + 1}: generated {file_count} file(s)",
-                 progress=progress)
-        except Exception as exc:
-            emit("implementer", "error",
-                 f"Implementer failed for task {i + 1}: {exc}")
-            logger.warning("Implementer failed for %s: %s", spec.get("title"), exc)
-            spec["implementation"] = {"files": [], "implementation_notes": f"Error: {exc}", "requirements_addressed": []}
-            implemented.append(spec)
-
-    emit("implementer", "completed",
-         f"Generated implementations for {len(implemented)} tasks", progress=1.0)
-    result.stages["implementer"] = {
-        "time": round(time.time() - t5, 1),
-        "implemented": len(implemented),
-    }
-
-    # ── Stage 6: Tester + Test Sufficiency Loop ─────────────────
-    emit("tester", "started",
-         f"Generating and validating tests for {len(implemented)} tasks")
-    t6 = time.time()
-    total_refinements = 0
-
-    tested: list[dict] = []
-    for i, spec in enumerate(implemented):
-        progress = (i + 1) / len(implemented) if implemented else 1.0
-        impl = spec.get("implementation", {})
-        if not impl.get("files"):
-            emit("tester", "progress",
-                 f"Task {i + 1}: skipped (no implementation)",
-                 progress=progress)
-            tested.append(spec)
-            continue
-
-        emit("tester", "progress",
-             f"Writing tests {i + 1}/{len(implemented)}: {spec.get('title', '?')}",
-             progress=progress)
-
-        current_tests = None
-        test_passed = False
-
-        for refinement in range(config.max_test_refinements + 1):
-            try:
-                if refinement == 0:
-                    current_tests = generate_tests(spec, impl, analysis, client)
-                else:
-                    feedback_spec = dict(spec)
-                    feedback_spec["_test_feedback"] = test_score_result.get("feedback", "")
-                    feedback_spec["_missing_tests"] = test_score_result.get("missing_tests", [])
-                    feedback_spec["_weak_tests"] = test_score_result.get("weak_tests", [])
-                    current_tests = generate_tests(feedback_spec, impl, analysis, client)
-                    total_refinements += 1
-
-                ft_count = len(current_tests.get("feature_tests", []))
-                rt_count = len(current_tests.get("regression_tests", []))
-
-                try:
-                    test_score_result = score_tests(spec, impl, current_tests, scorer_client)
-                    test_overall = test_score_result.get("overall_score", 0)
-                    test_passed = test_score_result.get("passed",
-                                                        test_overall >= config.test_quality_threshold)
-
-                    if test_passed:
-                        current_tests["test_quality_score"] = test_score_result
-                        emit("tester", "progress",
-                             f"Task {i + 1}: PASSED test sufficiency ({test_overall:.2f}) "
-                             f"-- {ft_count} feature, {rt_count} regression",
-                             progress=progress)
+            def spec_and_score(i_task):
+                i, task = i_task
+                spec = generate_spec(task, analysis, client, config.repo_path, guard, f"C{i + 1} specifier")
+                if spec.get("already_exists"):
+                    spec["rejected_reason"] = "feature already exists: " + str(spec.get("novelty_note", ""))[:200]
+                    spec["quality_score"] = {"overall_score": 0.0, "passed": False,
+                                             "feedback": spec["rejected_reason"]}
+                    return spec
+                score = score_task(spec, scorer_client, guard, f"C{i + 1} scorer", config.quality_threshold)
+                for _ in range(config.max_regenerations):
+                    if score.get("passed"):
                         break
+                    retry = dict(task, _regen_feedback=score.get("feedback", ""),
+                                 _regen_suggestions=score.get("suggestions", []))
+                    spec = generate_spec(retry, analysis, client, config.repo_path, guard, f"C{i + 1} specifier")
+                    score = score_task(spec, scorer_client, guard, f"C{i + 1} scorer", config.quality_threshold)
+                spec["quality_score"] = score
+                return spec
 
-                    if refinement < config.max_test_refinements:
-                        emit("tester", "progress",
-                             f"Task {i + 1}: FAILED test sufficiency ({test_overall:.2f}) "
-                             f"-- refining ({refinement + 1}/{config.max_test_refinements})",
-                             progress=progress)
+            specs: list[dict] = []
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                futures = [pool.submit(spec_and_score, it) for it in enumerate(diverse)]
+                for fut in futures:
+                    try:
+                        spec = fut.result()
+                    except BudgetExceeded as exc:
+                        emit("specifier", "error", str(exc))
+                        continue
+                    except Exception as exc:
+                        emit("specifier", "error", f"spec failed: {exc}")
+                        logger.warning("spec failed: %s", exc)
+                        continue
+                    q = spec["quality_score"]
+                    if spec.get("rejected_reason"):
+                        emit("scorer", "progress", f"FAILED  novelty: already in click  {spec.get('title', '?')}")
                     else:
-                        current_tests["test_quality_score"] = test_score_result
-                        emit("tester", "progress",
-                             f"Task {i + 1}: test score {test_overall:.2f} after "
-                             f"{config.max_test_refinements} refinements "
-                             f"-- {ft_count} feature, {rt_count} regression",
-                             progress=progress)
+                        mark = "PASSED" if q.get("passed") else "FAILED"
+                        emit("scorer", "progress",
+                             f"{mark} {q.get('overall_score', 0):.2f}  {spec.get('title', '?')}")
+                    specs.append(spec)
 
-                except Exception as score_exc:
-                    logger.warning("Test scorer error for task %d: %s", i + 1, score_exc)
-                    current_tests["test_quality_score"] = {
-                        "overall_score": 0, "passed": False,
-                        "error": str(score_exc),
-                    }
-                    break
+            specs.sort(key=lambda s: (bool(s["quality_score"].get("passed")),
+                                      s["quality_score"].get("overall_score", 0)), reverse=True)
+            passed = [s for s in specs if s["quality_score"].get("passed")]
+            emit("scorer", "completed",
+                 f"{len(passed)}/{len(specs)} specs passed the quality gate", progress=1.0)
+            result.stages["specifier"] = {"time": round(time.time() - t3, 1), "specs": len(specs)}
+            result.stages["scorer"] = {"validated": len(specs), "passed": len(passed)}
+            for s in specs:
+                s["_models"] = models_used
+            result.candidates = specs
+        else:
+            # Resume a saved run: reuse its specified candidates and proven tasks,
+            # and only build what is still missing (no new planning calls).
+            specs = [normalize_spec(s) for s in (config.resume.get("candidates") or [])]
+            passed = [s for s in specs if (s.get("quality_score") or {}).get("passed")]
+            prior = float((config.resume.get("token_usage") or {}).get("estimated_cost_usd") or 0)
+            result.prior_cost_usd = round(prior + float(config.resume.get("prior_cost_usd") or 0), 4)
+            result.prior_models = _merge_models(
+                (config.resume.get("token_usage") or {}).get("models") or {},
+                config.resume.get("prior_models") or {},
+            )
+            result.candidates = specs
+            done = sum(1 for s in specs if (s.get("harbor") or {}).get("valid"))
+            emit("resume", "started",
+                 f"Resuming a saved run: {len(specs)} specified candidates, {done} already proven in Docker "
+                 f"(earlier spend ${result.prior_cost_usd:.4f})")
+            emit("resume", "completed", "Planning stages skipped; their results are reused", progress=1.0)
+            result.stages["resume"] = {
+                "candidates": len(specs), "already_valid": done, "prior_cost_usd": result.prior_cost_usd,
+                "upstream_check": ((config.resume.get("stages") or {}).get("architect") or {}).get("upstream_check")
+                or ((config.resume.get("stages") or {}).get("resume") or {}).get("upstream_check") or {},
+            }
 
-            except Exception as exc:
-                emit("tester", "error",
-                     f"Tester failed for task {i + 1}: {exc}")
-                logger.warning("Tester failed for %s: %s", spec.get("title"), exc)
-                current_tests = {
-                    "feature_tests": [], "regression_tests": [],
-                    "test_notes": f"Error: {exc}", "coverage_summary": {},
-                }
+        if not config.validate:
+            result.tasks = passed[:target]
+            return result
+
+        # ── Stage 5: Build and prove in Docker ──────────────────
+        from escapevelocity.harbor.docker_validator import DockerValidator, docker_available
+        from escapevelocity.harbor.repos import get_repo_config
+
+        from .builder import BuildSettings, build_task
+
+        if not docker_available():
+            raise RuntimeError("Docker is not running; it is required to validate tasks")
+        repo = get_repo_config(config.repo_key)
+        validator = DockerValidator(repo, config.base_commit)
+        emit("docker", "started", f"Task environment image {validator.image}")
+        t_img = time.time()
+        built = validator.ensure_image()
+        emit("docker", "completed",
+             f"Image ready ({'built in %.0fs' % built if built else 'cached'})", progress=1.0)
+        result.stages["docker"] = {"time": round(time.time() - t_img, 1), "image": validator.image}
+
+        work_dir = Path(config.work_dir or tempfile.mkdtemp(prefix="ev-stage-"))
+        work_dir.mkdir(parents=True, exist_ok=True)
+        add_role(impl_client, "Implementer + Repair")
+        add_role(client, "Tester")
+        settings = BuildSettings(
+            repo_path=config.repo_path, repo=repo, base_commit=config.base_commit,
+            validator=validator, impl_client=impl_client, test_client=client,
+            guard=guard, work_dir=work_dir, max_repairs=config.max_repairs,
+            min_fail_to_pass=config.min_fail_to_pass, max_mutants=config.max_mutants,
+            log=lambda msg: emit("build", "progress", msg),
+        )
+
+        valid: list[dict] = [s for s in specs if (s.get("harbor") or {}).get("valid")]
+        label_base = sum(1 for s in specs if s.get("harbor") and not _skipped_for_budget(s))
+        novel = [s for s in specs if not s.get("rejected_reason") and _buildable(s)]
+        pool_specs = _spread_targets([s for s in novel if s["quality_score"].get("passed")] or novel)
+        emit("build", "started",
+             f"Building and proving up to {target} tasks in Docker "
+             f"({len(pool_specs)} candidates, budget cap ${config.cost_limit_usd:.2f})")
+        t5 = time.time()
+        if config.recheck and valid:
+            emit("build", "progress",
+                 f"Recheck: re-proving {len(valid)} saved tasks in Docker with the current rules (no model calls)")
+            rs = settings.for_recheck()
+            labels = [f"T{i + 1}" for i in range(len(valid))]
+            with ThreadPoolExecutor(max_workers=max(1, config.build_workers)) as pool:
+                outcomes = list(pool.map(lambda lt: build_task(lt[1], lt[0], rs, reuse=True), zip(labels, valid)))
+            still: list[dict] = []
+            for lb, task, h in zip(labels, valid, outcomes):
+                if h.get("valid"):
+                    still.append(task)
+                    emit("build", "progress", f"{lb} PASSED  re-proven: {task.get('title', '?')}")
+                else:
+                    emit("build", "progress", f"{lb} FAILED  recheck: {h.get('reason', '?')[:140]}")
+            valid = still
+            result.stages["recheck"] = {"rechecked": len(labels), "still_valid": len(still)}
+        tried = 0
+        wave = 0
+        while len(valid) < target and tried < len(pool_specs):
+            need = target - len(valid)
+            batch = pool_specs[tried: tried + need]
+            if not guard.can_afford(0.03):
+                result.stopped_reason = "budget cap reached before all tasks were built"
+                emit("build", "error", result.stopped_reason)
                 break
+            wave += 1
+            labels = [f"T{label_base + tried + i + 1}" for i in range(len(batch))]
+            emit("build", "progress",
+                 f"Wave {wave}: " + ", ".join(f"{lb} {t.get('title', '?')}" for lb, t in zip(labels, batch)))
+            tried += len(batch)
+            with ThreadPoolExecutor(max_workers=max(1, config.build_workers)) as pool:
+                outcomes = list(pool.map(lambda lt: build_task(lt[1], lt[0], settings), zip(labels, batch)))
+            for lb, task, h in zip(labels, batch, outcomes):
+                if h.get("valid"):
+                    valid.append(task)
+                    emit("build", "progress", f"{lb} PASSED  {task.get('title', '?')}")
+                else:
+                    emit("build", "progress", f"{lb} FAILED  {h.get('reason', '?')[:140]}")
 
-        spec["tests"] = current_tests
-        tested.append(spec)
+        emit("build", "completed",
+             f"{len(valid)}/{target} tasks proven in Docker ({tried} candidates built)", progress=1.0)
+        result.stages["build"] = {
+            "time": round(time.time() - t5, 1),
+            "built": tried,
+            "valid": len(valid),
+            "repairs": sum(t.get("harbor", {}).get("repairs", 0) for t in pool_specs[:tried]),
+            "work_dir": str(work_dir),
+        }
+        result.tasks = valid[:target]
 
-    test_passed_count = sum(
-        1 for t in tested
-        if t.get("tests", {}).get("test_quality_score", {}).get("passed", False)
-    )
-    emit("tester", "completed",
-         f"Generated tests for {len(tested)} tasks "
-         f"({test_passed_count} passed sufficiency, {total_refinements} refinements)",
-         progress=1.0)
-    result.stages["tester"] = {
-        "time": round(time.time() - t6, 1),
-        "tested": len(tested),
-        "passed_sufficiency": test_passed_count,
-        "refinements": total_refinements,
-    }
-
-    # ── Finalize ────────────────────────────────────────────────
-    result.tasks = tested
-    result.total_time = round(time.time() - t_start, 1)
-    result.token_usage = {
-        "input_tokens": client.usage.input_tokens + scorer_client.usage.input_tokens,
-        "output_tokens": client.usage.output_tokens + scorer_client.usage.output_tokens,
-        "cache_read_tokens": client.usage.cache_read_tokens + scorer_client.usage.cache_read_tokens,
-        "cache_creation_tokens": client.usage.cache_creation_tokens + scorer_client.usage.cache_creation_tokens,
-        "estimated_cost_usd": round(client.usage.estimated_cost + scorer_client.usage.estimated_cost, 4),
-        "models": {
-            config.model: {
-                "input_tokens": client.usage.input_tokens,
-                "output_tokens": client.usage.output_tokens,
-                "cost_usd": round(client.usage.estimated_cost, 4),
-            },
-            config.scorer_model: {
-                "input_tokens": scorer_client.usage.input_tokens,
-                "output_tokens": scorer_client.usage.output_tokens,
-                "cost_usd": round(scorer_client.usage.estimated_cost, 4),
-            },
-        },
-    }
-
+    except BudgetExceeded as exc:
+        result.stopped_reason = str(exc)
+        emit("budget", "error", f"Stopped by the budget cap: {exc}")
+    finally:
+        result.total_time = round(time.time() - t_start, 1)
+        result.token_usage = _usage(clients, roles, guard)
     return result
+
+
+def _merge_models(*tables: dict) -> dict:
+    """Sum per-model usage across the runs of a resume chain."""
+    out: dict[str, dict] = {}
+    for table in tables:
+        for name, m in (table or {}).items():
+            e = out.setdefault(name, {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "calls": 0, "role": ""})
+            e["input_tokens"] += int(m.get("input_tokens") or 0)
+            e["output_tokens"] += int(m.get("output_tokens") or 0)
+            e["cost_usd"] = round(e["cost_usd"] + float(m.get("cost_usd") or 0), 4)
+            e["calls"] += int(m.get("calls") or 0)
+            roles = [r for r in (e["role"].split(" + ") + str(m.get("role", "")).split(" + ")) if r]
+            e["role"] = " + ".join(dict.fromkeys(roles))
+    return out
+
+
+def _skipped_for_budget(spec: dict) -> bool:
+    return str((spec.get("harbor") or {}).get("reason", "")).startswith("budget")
+
+
+def _buildable(spec: dict) -> bool:
+    """Not built yet, or skipped earlier only because the budget ran out."""
+    h = spec.get("harbor") or {}
+    return not h or (not h.get("valid") and _skipped_for_budget(spec))
+
+
+def _spread_targets(specs: list[dict], per_file: int = 2) -> list[dict]:
+    """Best-first order, but no more than ``per_file`` tasks on the same target file
+    ahead of candidates from other files, so the built tasks cover different code."""
+    first, later, counts = [], [], {}
+    for s in specs:
+        f = s.get("target_file", "")
+        if counts.get(f, 0) < per_file:
+            counts[f] = counts.get(f, 0) + 1
+            first.append(s)
+        else:
+            later.append(s)
+    return first + later
+
+
+def _usage(clients: list, roles: dict, guard: CostGuard) -> dict:
+    models: dict[str, dict] = {}
+    for c in clients:
+        name = getattr(c, "model", "model")
+        entry = models.setdefault(name, {
+            "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "calls": 0, "role": "",
+        })
+        entry["input_tokens"] += c.usage.input_tokens + getattr(c.usage, "cache_read_tokens", 0) \
+            + getattr(c.usage, "cache_creation_tokens", 0)
+        entry["output_tokens"] += c.usage.output_tokens
+        entry["cost_usd"] = round(entry["cost_usd"] + c.usage.estimated_cost, 4)
+        entry["calls"] += getattr(c, "calls", 0)
+        role = " + ".join(roles.get(id(c), []))
+        entry["role"] = " + ".join(x for x in (entry["role"], role) if x)
+    return {
+        "input_tokens": sum(c.usage.input_tokens for c in clients),
+        "output_tokens": sum(c.usage.output_tokens for c in clients),
+        "cache_read_tokens": sum(getattr(c.usage, "cache_read_tokens", 0) for c in clients),
+        "cache_creation_tokens": sum(getattr(c.usage, "cache_creation_tokens", 0) for c in clients),
+        "estimated_cost_usd": round(sum(c.usage.estimated_cost for c in clients), 4),
+        "cost_limit_usd": guard.limit,
+        "models": models,
+    }

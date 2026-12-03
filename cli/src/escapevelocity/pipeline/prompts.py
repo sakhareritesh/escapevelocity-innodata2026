@@ -52,6 +52,17 @@ You understand software architecture deeply. A good coding task:
 {codebase_context}"""
 
 ARCHITECT_USER = """\
+Public API that ALREADY exists in this repository (do not propose features that exist):
+<existing_api>
+{public_api}
+</existing_api>
+
+Work that upstream has ALREADY done after the base commit (unreleased). It counts as
+existing upstream: do not propose any of it, or anything equivalent:
+<upstream_after_base>
+{upstream_changes}
+</upstream_after_base>
+
 Select exactly {num_tasks} coding tasks from the extension points above.
 
 For each task:
@@ -62,12 +73,16 @@ For each task:
 5. Why this makes a good task (1 sentence)
 6. What skills it tests (e.g. "API design, error handling, memory management")
 
-IMPORTANT:
-- Select DIVERSE tasks — different files, different extension types, different difficulty levels
-- Prefer extension points with higher scores (they are better task candidates)
-- Avoid tasks that require understanding the entire codebase
-- Each task must be independently completable
-- Frame tasks as feature additions, not bug fixes"""
+Hard rules (tasks that break them are rejected):
+- NEW feature development or a deliberate change to existing behaviour. Never a bug fix.
+- The feature must NOT already exist in the repository.
+- Verifiable with fast, deterministic unit tests in the repository's own test framework:
+  no network, no real credentials, no terminals/TTYs, no timing races, no external services.
+- Self-contained: 1-3 source files, roughly 20-150 changed lines.
+- No security exploits or malicious behaviour.
+- The tasks must differ in BEHAVIOUR (different rules, interactions or APIs), not just in
+  naming. Use different modules and a mix of difficulties.
+- Prefer extension points with higher scores; avoid tasks needing the whole codebase."""
 
 ARCHITECT_OUTPUT_SCHEMA = {
     "type": "object",
@@ -122,6 +137,23 @@ Description: {description}
 Target file: {target_file}
 Target function/class: {target_name}
 Difficulty: {difficulty}
+
+Real source code of the target (line numbers on the left are not part of the code):
+<source>
+{source_context}
+</source>
+
+Rules:
+- FIRST check novelty: if the code above already provides this behaviour (for example an
+  existing parameter, method or option already does it), set `already_exists` to true and
+  say where in `novelty_note`. Such a task is invalid and will be discarded.
+- Ground every requirement in the real code above: use existing class, function and
+  parameter names exactly as they appear.
+- Name every NEW public symbol, parameter, CLI option, exception and exact message the tests
+  will rely on, so that any correct implementation can pass hidden tests.
+- Behaviour must be checkable with fast, deterministic unit tests (no network, no TTY).
+- In `code_locations`, list the existing symbols the change must touch as
+  "path::Symbol" or "path::Class.method" (use the outline above), plus new files if any.
 
 Generate a detailed spec with ALL fields filled in."""
 
@@ -181,10 +213,26 @@ SPECIFIER_OUTPUT_SCHEMA = {
             "type": "array",
             "items": {"type": "string"},
         },
+        "code_locations": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Existing symbols to change, as 'path::Symbol' or 'path::Class.method'.",
+        },
+        "public_interface": {
+            "type": "string",
+            "description": "Exact new public names, signatures, options and messages tests rely on.",
+        },
+        "already_exists": {
+            "type": "boolean",
+            "description": "True if the shown code already provides this behaviour (task invalid).",
+        },
+        "novelty_note": {"type": "string", "description": "Why the feature is new, or where it exists."},
     },
     "required": [
+        "already_exists", "novelty_note",
         "title", "summary", "requirements", "acceptance_criteria",
-        "edge_cases", "constraints", "estimated_loc",
+        "edge_cases", "constraints", "estimated_loc", "files_to_modify",
+        "code_locations", "public_interface",
     ],
 }
 
@@ -241,194 +289,231 @@ SCORER_OUTPUT_SCHEMA = {
 }
 
 
-# -- Implementer Agent -----------------------------------------------------
+# -- Shared edit schema ------------------------------------------------------
+
+_EDITS_SCHEMA = {
+    "type": "array",
+    "description": "Search/replace edits to EXISTING files, applied in order.",
+    "items": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string", "description": "Repository-relative path."},
+            "search": {
+                "type": "string",
+                "description": (
+                    "Exact text copied from the current file (without line-number "
+                    "prefixes). Must occur exactly once; include 2-5 lines of context."
+                ),
+            },
+            "replace": {"type": "string", "description": "Text that replaces `search`."},
+        },
+        "required": ["path", "search", "replace"],
+    },
+}
+
+_NEW_FILES_SCHEMA = {
+    "type": "array",
+    "description": "Brand-new source files (never test files).",
+    "items": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string"},
+            "content": {"type": "string"},
+        },
+        "required": ["path", "content"],
+    },
+}
+
+EDIT_RULES = """\
+How to write edits:
+- Each `search` block is copied character-for-character from the CURRENT file shown to you,
+  WITHOUT the "  123| " line-number prefixes, with the original indentation.
+- Each `search` block must match exactly one place: include 2-5 surrounding lines.
+- Keep edits small and local. Several small edits are better than one huge one.
+- To insert code, search for the lines next to the insertion point and repeat them in
+  `replace` together with the new code.
+- Never edit or delete existing tests."""
+
+
+# -- Implementer Agent -------------------------------------------------------
 
 IMPLEMENTER_SYSTEM = """\
 You are the Implementer Agent for EscapeVelocity, an autonomous coding task factory.
 
-Your role: given a detailed task specification and the target codebase's conventions, \
-produce a complete, correct reference implementation that satisfies every requirement.
+Your role: write the reference solution for a feature task in a real repository. \
+The solution becomes the oracle patch of a benchmark task, so it must be correct, \
+minimal and in the style of the surrounding code.
 
 Rules:
-- Follow the codebase's naming convention, import style, and patterns EXACTLY
-- Implement ALL requirements marked "must" -- skip nothing
-- Handle EVERY edge case listed in the specification
-- Write clean, production-quality code with appropriate error handling
-- Do NOT add features beyond what the spec requires
-- Do NOT write tests -- the Tester Agent handles that
+- Implement every "must" requirement and every listed edge case. Nothing more.
+- Use the exact public names, signatures, options and messages from the specification.
+- Keep all existing behaviour unchanged unless the specification says otherwise.
+- Match the repository's conventions (type hints, docstrings, import style).
+- Do not write tests; another agent does that.
 
-{codebase_context}"""
+{edit_rules}
+
+{repo_notes}"""
 
 IMPLEMENTER_USER = """\
-Implement this coding task:
+Implement this task.
 
-Title: {title}
-Summary: {summary}
-Target file: {target_file}
-Target function/class: {target_name}
-Difficulty: {difficulty}
-Extension type: {extension_type}
+<specification>
+{spec_text}
+</specification>
 
-Requirements:
-{requirements_text}
+Current source code (line numbers on the left are NOT part of the code):
+<source>
+{source_context}
+</source>
 
-Acceptance criteria:
-{acceptance_text}
+Return search/replace `edits` for existing files and `new_files` only for new modules."""
 
-Edge cases to handle:
-{edge_cases_text}
+IMPLEMENTER_RETRY_SUFFIX = """
 
-Constraints:
-{constraints_text}
+--- YOUR PREVIOUS EDITS COULD NOT BE APPLIED ---
+{errors}
 
-Conventions to follow:
-{conventions_text}
-
-Produce the complete implementation. For each file you modify or create, provide \
-the full file path and the complete code content."""
+Return the COMPLETE set of edits again (all of them, not only the failed ones), copying
+every `search` block exactly from the source shown above."""
 
 IMPLEMENTER_OUTPUT_SCHEMA = {
     "type": "object",
     "properties": {
-        "files": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "path": {"type": "string"},
-                    "content": {"type": "string"},
-                    "action": {
-                        "type": "string",
-                        "enum": ["create", "modify"],
-                    },
-                    "description": {"type": "string"},
-                },
-                "required": ["path", "content", "action", "description"],
-            },
-            "minItems": 1,
-        },
+        "edits": _EDITS_SCHEMA,
+        "new_files": _NEW_FILES_SCHEMA,
         "implementation_notes": {"type": "string"},
-        "requirements_addressed": {
-            "type": "array",
-            "items": {"type": "string"},
-        },
+        "requirements_addressed": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["files", "implementation_notes", "requirements_addressed"],
+    "required": ["edits", "implementation_notes", "requirements_addressed"],
 }
 
 
-# -- Tester Agent ----------------------------------------------------------
+# -- Tester Agent ------------------------------------------------------------
 
 TESTER_SYSTEM = """\
 You are the Tester Agent for EscapeVelocity, an autonomous coding task factory.
 
-Your role: given a task specification and its reference implementation, write \
-comprehensive tests that PROVE the implementation is correct.
+Your role: write the hidden FEATURE tests of a benchmark task. They are run against \
+patches written by other AI agents, so they must accept ANY correct implementation of \
+the specification and reject incorrect ones.
 
-You write TWO kinds of tests:
+Rules:
+- Test only behaviour stated in the specification, through its public interface.
+  Never depend on private helpers, internal names or wording the spec does not fix.
+- Every test must exercise the NEW behaviour, so it FAILS on the original code and PASSES
+  with a correct implementation. Do not include tests of pre-existing behaviour:
+  the repository's existing suite already guards against regressions.
+- Import new symbols INSIDE each test function, so one missing name does not hide
+  the other tests.
+- Deterministic and fast: no network, no sleeps, no real terminal, no randomness;
+  use tmp_path / monkeypatch for files and environment.
+- Exact assertions (values, exception types, exit codes, output lines).
+- Write 6-12 plain pytest test functions in ONE module, named test_<behaviour>.
 
-1. FEATURE TESTS -- verify the new behavior satisfies every requirement
-   - One or more test per acceptance criterion
-   - Cover ALL edge cases from the specification
-   - Test error handling and boundary conditions
-   - These tests must PASS with the implementation and FAIL without it
-
-2. REGRESSION TESTS -- verify existing functionality is preserved
-   - Test that pre-existing behavior still works after the change
-   - Cover the main code paths of functions the implementation touches
-   - These tests must PASS both with and without the implementation
-
-Use the codebase's test framework and conventions. Write tests that are:
-- Deterministic (no randomness, no timing dependencies)
-- Independent (each test runs in isolation)
-- Descriptive (test names explain what they verify)
-- Minimal (test one thing per test function)
-
-{codebase_context}"""
+{repo_notes}"""
 
 TESTER_USER = """\
-Write comprehensive tests for this implementation:
+Write the feature-test module for this task.
 
-Task: {title}
-Summary: {summary}
-Target file: {target_file}
-Difficulty: {difficulty}
+<specification>
+{spec_text}
+</specification>
 
-Requirements:
-{requirements_text}
+Reference solution (a correct implementation, shown so your tests match real behaviour;
+do NOT test details that the specification leaves open):
+<reference_patch>
+{patch}
+</reference_patch>
 
-Acceptance criteria:
-{acceptance_text}
+Existing test conventions of the repository:
+<test_conventions>
+{test_conventions}
+</test_conventions>
 
-Edge cases:
-{edge_cases_text}
-
-Implementation files:
-{implementation_summary}
-
-Test framework: {test_framework}
-Test conventions: {test_conventions}
-
-Generate BOTH feature tests and regression tests. Feature tests must FAIL \
-without the implementation (this is verified by the Validator).{regen_suffix}"""
-
-TESTER_REGEN_SUFFIX = """
-
---- PREVIOUS TEST SUITE FAILED SUFFICIENCY CHECK ---
-Quality feedback: {feedback}
-
-Missing tests that must be added:
-{missing_tests}
-
-Weak tests that need strengthening:
-{weak_tests}
-
-Fix ALL of these issues. Add the missing tests and improve the weak ones."""
+The module will be saved as `{test_path}` and run with: {test_cmd}
+Return its complete content in `test_file_content`."""
 
 TESTER_OUTPUT_SCHEMA = {
     "type": "object",
     "properties": {
-        "feature_tests": {
+        "test_file_content": {"type": "string"},
+        "tests": {
             "type": "array",
             "items": {
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string"},
-                    "content": {"type": "string"},
-                    "description": {"type": "string"},
-                    "tests_requirement": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                    },
+                    "name": {"type": "string"},
+                    "requirement": {"type": "string"},
                 },
-                "required": ["path", "content", "description"],
-            },
-            "minItems": 1,
-        },
-        "regression_tests": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "path": {"type": "string"},
-                    "content": {"type": "string"},
-                    "description": {"type": "string"},
-                },
-                "required": ["path", "content", "description"],
+                "required": ["name", "requirement"],
             },
         },
         "test_notes": {"type": "string"},
-        "coverage_summary": {
-            "type": "object",
-            "properties": {
-                "requirements_covered": {"type": "integer"},
-                "edge_cases_covered": {"type": "integer"},
-                "feature_test_count": {"type": "integer"},
-                "regression_test_count": {"type": "integer"},
-            },
-        },
     },
-    "required": ["feature_tests", "test_notes", "coverage_summary"],
+    "required": ["test_file_content", "tests"],
+}
+
+
+# -- Repair Agent ------------------------------------------------------------
+
+REPAIR_SYSTEM = """\
+You are the Repair Agent for EscapeVelocity, an autonomous coding task factory.
+
+A candidate task was executed in Docker: the hidden feature tests ran against the \
+original code and against the reference solution. The calibration failed. Diagnose \
+the root cause from the real test output and fix it.
+
+Decide what is wrong:
+- the IMPLEMENTATION (it does not do what the specification says, or it breaks an
+  existing test), or
+- the TESTS (they assert something the specification does not state, have a bug,
+  or already pass on the original code because they test old behaviour), or both.
+
+Never weaken a test into something trivial, and never change the specification. \
+Fixed tests must still fail on the original code.
+
+{edit_rules}
+- Edits apply to the CURRENT patched files shown to you (not the original ones).
+
+{repo_notes}"""
+
+REPAIR_USER = """\
+<specification>
+{spec_text}
+</specification>
+
+Calibration result: {reason}
+{details}
+
+Current implementation (patched files, around the changes):
+<current_source>
+{changed_regions}
+</current_source>
+
+Current feature-test module `{test_path}`:
+<tests>
+{test_content}
+</tests>
+
+Test output with the reference solution applied:
+<pytest_output>
+{failure_log}
+</pytest_output>
+
+Return `edits` / `new_files` for implementation fixes, and the COMPLETE corrected test
+module in `test_file_content` if the tests change (leave it empty otherwise)."""
+
+REPAIR_OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "diagnosis": {"type": "string"},
+        "fix_target": {"type": "string", "enum": ["implementation", "tests", "both"]},
+        "edits": _EDITS_SCHEMA,
+        "new_files": _NEW_FILES_SCHEMA,
+        "test_file_content": {"type": "string"},
+    },
+    "required": ["diagnosis", "fix_target"],
 }
 
 

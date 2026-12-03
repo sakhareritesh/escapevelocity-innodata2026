@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from .budget import structured_call
 from .claude_client import ClaudeClient
+from .source_context import public_api, upstream_changes
 from .prompts import (
     ARCHITECT_OUTPUT_SCHEMA,
     ARCHITECT_SYSTEM,
@@ -53,6 +55,8 @@ def select_tasks(
     analysis: dict,
     client: ClaudeClient,
     num_tasks: int = 5,
+    repo_path: str = "",
+    guard=None,
 ) -> list[dict]:
     """Use the Architect agent to select coding tasks from the analysis.
 
@@ -62,14 +66,22 @@ def select_tasks(
 
     context = build_codebase_context(analysis)
     system = ARCHITECT_SYSTEM.format(codebase_context=context)
-    user = ARCHITECT_USER.format(num_tasks=num_tasks)
-
-    result = client.complete_structured(
-        system=system,
-        user_message=user,
-        output_schema=ARCHITECT_OUTPUT_SCHEMA,
-        tool_name="select_tasks",
-        cache_system=True,
+    upstream_text = ""
+    if repo_path:
+        upstream_text, analysis["_upstream"] = upstream_changes(repo_path)
+    user = ARCHITECT_USER.format(
+        num_tasks=num_tasks,
+        public_api=public_api(repo_path, analysis) if repo_path else "(not available)",
+        upstream_changes=upstream_text or "(none found)",
     )
 
-    return result.get("tasks", [])
+    result = structured_call(
+        client, system=system, user=user, schema=ARCHITECT_OUTPUT_SCHEMA,
+        tool_name="select_tasks", max_tokens=6000, guard=guard, label="architect",
+    )
+
+    if isinstance(result, list):
+        tasks = result
+    else:
+        tasks = result.get("tasks", [])
+    return [t for t in tasks if isinstance(t, dict)]

@@ -36,3 +36,7 @@ docker-compose.override.yml
 # External review and test output
 improvement1.md
 task_packages.json
+
+# EscapeVelocity run artifacts (sample outputs live in harbor_output/)
+ev_work/
+harbor_jobs/

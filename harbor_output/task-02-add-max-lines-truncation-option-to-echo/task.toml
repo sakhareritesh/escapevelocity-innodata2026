@@ -1,0 +1,34 @@
+schema_version = "1.4"
+source = "https://github.com/pallets/click"
+
+[task]
+name = "escapevelocity/click-add-max-lines-truncation-option-to-echo-via-pager"
+description = "Add max_lines truncation option to echo_via_pager"
+keywords = ["click", "python", "feature", "medium", "generator-handling", "api-extension", "output-streaming", "unit-testing-with-fakes"]
+
+[metadata]
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+repository = "pallets/click"
+repository_url = "https://github.com/pallets/click"
+license = "BSD-3-Clause"
+language = "python"
+test_runner = "pytest"
+category = "feature-development"
+difficulty = "medium"
+target_file = "src/click/termui.py"
+generator = "escapevelocity 1.0.0"
+models = { architect = "claude-haiku-5-5", specifier = "claude-haiku-5-5", scorer = "claude-haiku-5-5", implementer = "claude-sonnet-5-5", tester = "claude-haiku-5-5", repair = "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)" }
+quality_score = 0.834
+fail_to_pass_count = 14
+pass_to_pass_count = 2434
+validated_in_docker = true
+mutation_score = 0.833
+
+[verifier]
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 3600.0
+
+[environment]
+build_timeout_sec = 1200.0

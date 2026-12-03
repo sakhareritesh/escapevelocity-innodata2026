@@ -1,0 +1,69 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..e30a68c 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1911,7 +1911,11 @@ class Group(Command):
+ 
+         return decorator
+ 
+-    def result_callback(self, replace: bool = False) -> t.Callable[[F], F]:
++    def result_callback(
++        self,
++        replace: bool = False,
++        summary: t.Callable[[int], t.Any] | None = None,
++    ) -> t.Callable[[F], F]:
+         """Adds a result callback to the command.  By default if a
+         result callback is already registered this will chain them but
+         this can be disabled with the `replace` parameter.  The result
+@@ -1933,6 +1937,9 @@ class Group(Command):
+ 
+         :param replace: if set to `True` an already existing result
+                         callback will be removed.
++        :param summary: an optional callable invoked with the number of
++                        results after the result callback has returned.
++                        Only used if the group is in chain mode.
+ 
+         .. versionchanged:: 8.0
+             Renamed from ``resultcallback``.
+@@ -1944,14 +1951,35 @@ class Group(Command):
+             old_callback = self._result_callback
+ 
+             if old_callback is None or replace:
+-                self._result_callback = f
+-                return f
++                rv = f
++            else:
++
++                def function(
++                    value: t.Any, /, *args: t.Any, **kwargs: t.Any
++                ) -> t.Any:
++                    inner = old_callback(value, *args, **kwargs)
++                    return f(inner, *args, **kwargs)
++
++                rv = update_wrapper(t.cast(F, function), f)
++
++            callback = rv
+ 
+-            def function(value: t.Any, /, *args: t.Any, **kwargs: t.Any) -> t.Any:
+-                inner = old_callback(value, *args, **kwargs)
+-                return f(inner, *args, **kwargs)
++            if summary is not None:
++
++                def with_summary(
++                    value: t.Any, /, *args: t.Any, **kwargs: t.Any
++                ) -> t.Any:
++                    result = callback(value, *args, **kwargs)
++
++                    if self.chain:
++                        summary(len(value))
++
++                    return result
++
++                self._result_callback = update_wrapper(with_summary, f)
++            else:
++                self._result_callback = callback
+ 
+-            self._result_callback = rv = update_wrapper(t.cast(F, function), f)
+             return rv  # type: ignore[return-value]
+ 
+         return decorator

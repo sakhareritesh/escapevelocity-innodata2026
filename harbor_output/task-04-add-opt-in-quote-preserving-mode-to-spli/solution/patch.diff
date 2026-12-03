@@ -1,0 +1,82 @@
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..971fb5b 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -595,7 +595,55 @@ def get_completion_class(shell: str) -> type[ShellComplete] | None:
+     return _available_shells.get(shell)
+ 
+ 
+-def split_arg_string(string: str) -> list[str]:
++def _split_arg_string_raw(string: str) -> list[str]:
++    """Split like POSIX shlex, but return raw source substrings and
++    never fail on incomplete input.
++    """
++    whitespace = " \t\r\n"
++    tokens: list[str] = []
++    start: int | None = None
++    i = 0
++    n = len(string)
++
++    while i < n:
++        c = string[i]
++
++        if start is None:
++            if c in whitespace:
++                i += 1
++                continue
++
++            start = i
++
++        if c in whitespace:
++            tokens.append(string[start:i])
++            start = None
++            i += 1
++        elif c == "\\":
++            i += 2
++        elif c == "'":
++            end = string.find("'", i + 1)
++            i = n if end == -1 else end + 1
++        elif c == '"':
++            i += 1
++
++            while i < n and string[i] != '"':
++                if string[i] == "\\" and i + 1 < n and string[i + 1] in '"\\':
++                    i += 2
++                else:
++                    i += 1
++
++            i += 1
++        else:
++            i += 1
++
++    if start is not None:
++        tokens.append(string[start:])
++
++    return tokens
++
++
++def split_arg_string(string: str, *, keep_quotes: bool = False) -> list[str]:
+     """Split an argument string as with :func:`shlex.split`, but don't
+     fail if the string is incomplete. Ignores a missing closing quote or
+     incomplete escape sequence and uses the partial token as-is.
+@@ -609,10 +657,20 @@ def split_arg_string(string: str) -> list[str]:
+         ["example", "my"]
+ 
+     :param string: String to split.
++    :param keep_quotes: Return each token as the raw source substring,
++        keeping the quote characters and backslash escapes from the
++        input. Joining the tokens with a space gives a command that
++        splits to the same words.
++
++    .. versionchanged:: 8.3
++        Added the ``keep_quotes`` parameter.
+ 
+     .. versionchanged:: 8.2
+         Moved to ``shell_completion`` from ``parser``.
+     """
++    if keep_quotes:
++        return _split_arg_string_raw(string)
++
+     import shlex
+ 
+     lex = shlex.shlex(string, posix=True)

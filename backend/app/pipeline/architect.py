@@ -72,4 +72,10 @@ def select_tasks(
         cache_system=True,
     )
 
-    return result.get("tasks", [])
+    if isinstance(result, list):
+        tasks = result
+    elif isinstance(result, dict):
+        tasks = result.get("tasks", [])
+    else:
+        return []
+    return [t for t in tasks if isinstance(t, dict)]

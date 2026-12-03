@@ -1,0 +1,75 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..63a63af 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -752,12 +752,70 @@ class IntRange(_NumberRangeBase[int, int], IntParamType):
+     If ``clamp`` is enabled, a value outside the range is clamped to the
+     boundary instead of failing.
+ 
++    If ``step`` is given, a value is only accepted if its distance from
++    ``min`` (or from 0 if ``min`` is not set) is a multiple of ``step``.
++    The step check runs after the range check. ``step`` must be a
++    positive integer.
++
++    .. versionchanged:: 8.4
++        Added the ``step`` parameter.
++
+     .. versionchanged:: 8.0
+         Added the ``min_open`` and ``max_open`` parameters.
+     """
+ 
+     name = "integer range"
+ 
++    def __init__(
++        self,
++        min: int | None = None,
++        max: int | None = None,
++        min_open: bool = False,
++        max_open: bool = False,
++        clamp: bool = False,
++        step: int | None = None,
++    ) -> None:
++        if step is not None and (
++            not isinstance(step, int) or isinstance(step, bool) or step < 1
++        ):
++            raise ValueError("'step' must be a positive integer.")
++
++        super().__init__(
++            min=min, max=max, min_open=min_open, max_open=max_open, clamp=clamp
++        )
++        self.step = step
++
++    def to_info_dict(self) -> NumberRangeInfoDict[int]:
++        info_dict = super().to_info_dict()
++        info_dict["step"] = self.step  # type: ignore[typeddict-unknown-key]
++        return info_dict
++
++    def convert(
++        self,
++        value: t.SupportsInt | t.SupportsIndex,
++        param: Parameter | None,
++        ctx: Context | None,
++    ) -> int:
++        rv = super().convert(value, param, ctx)
++        step = self.step
++
++        if step is not None:
++            base = 0 if self.min is None else self.min
++
++            if (rv - base) % step != 0:
++                if self.min is None:
++                    message = _("{value} is not a multiple of {step}.").format(
++                        value=rv, step=step
++                    )
++                else:
++                    message = _(
++                        "{value} is not a multiple of {step} from {min}."
++                    ).format(value=rv, step=step, min=self.min)
++
++                self.fail(message, param, ctx)
++
++        return rv
++
+     def _clamp(self, bound: int, dir: t.Literal[1, -1], open: bool) -> int:
+         if not open:
+             return bound

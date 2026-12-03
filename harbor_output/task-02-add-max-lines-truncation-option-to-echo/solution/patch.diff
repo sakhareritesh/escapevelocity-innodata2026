@@ -1,0 +1,79 @@
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..c6f0ca3 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -367,10 +367,14 @@ def get_pager_file(
+ def echo_via_pager(
+     text_or_generator: cabc.Iterable[str] | t.Callable[[], cabc.Iterable[str]] | str,
+     color: bool | None = None,
++    max_lines: int | None = None,
+ ) -> None:
+     """This function takes a text and shows it via an environment specific
+     pager on stdout.
+ 
++    .. versionchanged:: 8.6.0
++       Added the ``max_lines`` parameter.
++
+     .. versionchanged:: 3.0
+        Added the `color` flag.
+ 
+@@ -378,7 +382,16 @@ def echo_via_pager(
+                               generator emitting the text to page.
+     :param color: controls if the pager supports ANSI colors or not.  The
+                   default is autodetection.
++    :param max_lines: if set, at most this many lines are written to the
++                      pager, followed by a truncation notice if the input
++                      contains more lines.
+     """
++    if max_lines is not None:
++        if not isinstance(max_lines, int) or isinstance(max_lines, bool):
++            raise TypeError("max_lines must be an int or None")
++
++        if max_lines < 1:
++            raise ValueError("max_lines must be a positive integer")
+ 
+     if inspect.isgeneratorfunction(text_or_generator):
+         i = t.cast("t.Callable[[], cabc.Iterable[str]]", text_or_generator)()
+@@ -390,6 +403,42 @@ def echo_via_pager(
+     # convert every element of i to a text type if necessary
+     text_generator = (el if isinstance(el, str) else str(el) for el in i)
+ 
++    if max_lines is not None:
++        with get_pager_file(color=color) as pager:
++            count = 0
++            at_line_start = True
++            truncated = False
++
++            for text in text_generator:
++                kept: list[str] = []
++
++                for segment in re.findall(r"[^\n]*\n|[^\n]+", text):
++                    if at_line_start:
++                        if count == max_lines:
++                            truncated = True
++                            break
++
++                        count += 1
++                        at_line_start = False
++
++                    kept.append(segment)
++
++                    if segment.endswith("\n"):
++                        at_line_start = True
++
++                if kept:
++                    pager.write("".join(kept))
++                    pager.flush()
++
++                if truncated:
++                    break
++
++            if truncated:
++                pager.write(f"... output truncated to {max_lines} lines ...\n")
++                pager.flush()
++
++        return
++
+     with get_pager_file(color=color) as pager:
+         for text in itertools.chain(text_generator, "\n"):
+             pager.write(text)

@@ -162,7 +162,7 @@ class CodebaseMap:
             "extension_points": [
                 {
                     "file": ep.file_path,
-                    "name": ep.node.name,
+                    "name": ep.node.qualified_name or ep.node.name,
                     "kind": ep.node.kind,
                     "type": ep.extension_type.value,
                     "score": round(ep.score, 4),

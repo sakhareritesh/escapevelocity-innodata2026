@@ -206,7 +206,7 @@ def analyze_repository(repo_dir: str) -> CodebaseMap:
         modules, dep_graph, call_graph, complexity_map, test_infra,
     )
 
-    # 8. Assemble CodebaseMap
+    
     language_breakdown = _detect_languages(repo_dir)
     total_files = _count_total_files(repo_dir)
     total_loc = sum(m.loc for m in modules)

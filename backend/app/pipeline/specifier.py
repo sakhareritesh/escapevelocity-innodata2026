@@ -51,6 +51,13 @@ def generate_spec(
         cache_system=True,
     )
 
+    if isinstance(spec, list):
+        spec = spec[0] if spec and isinstance(spec[0], dict) else {}
+    if not isinstance(spec, dict):
+        spec = {}
+
+    if not spec.get("title"):
+        spec["title"] = task.get("title", "Untitled")
     spec["difficulty"] = task.get("difficulty", "medium")
     spec["target_file"] = task.get("target_file", "")
     spec["target_name"] = task.get("target_name", "")

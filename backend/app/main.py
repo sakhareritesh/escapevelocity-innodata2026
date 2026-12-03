@@ -3,23 +3,23 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import analysis, cli, pipelines, repositories
+from app.api import analysis, cli, harbor, pipelines, repositories
 from app.config import settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: warm up Supabase client and ensure storage buckets exist.
+    
     from app.db import get_db
     from app.services.repo_service import ensure_storage_buckets
 
-    get_db()
     try:
+        get_db()
         ensure_storage_buckets()
     except Exception:
-        pass  # non-fatal — buckets may already exist
+        pass  
     yield
-    # Shutdown: nothing to tear down for now.
+    
 
 
 app = FastAPI(
@@ -43,6 +43,7 @@ app.include_router(repositories.router, prefix="/api/v1", tags=["repositories"])
 app.include_router(analysis.router, prefix="/api/v1", tags=["analysis"])
 app.include_router(cli.router, prefix="/api/v1", tags=["cli"])
 app.include_router(pipelines.router, prefix="/api/v1", tags=["pipelines"])
+app.include_router(harbor.router, prefix="/api/v1", tags=["harbor"])
 
 
 # ── Health check ──────────────────────────────────────────────────

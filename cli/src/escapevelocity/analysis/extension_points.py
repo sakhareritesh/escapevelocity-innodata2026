@@ -313,6 +313,25 @@ def _is_extensible(node: ASTNode, codebase_type: str) -> bool:
     return False
 
 
+_NON_LIBRARY_DIRS = {
+    "tests", "test", "testing", "spec", "specs", "__tests__", "examples", "example",
+    "docs", "doc", "benchmarks", "benchmark", "bench", "scripts", "tools", "samples",
+}
+
+
+def _is_library_path(path: str) -> bool:
+    """True for library source; False for tests, examples, docs and similar."""
+    parts = path.replace("\\", "/").lower().split("/")
+    if any(p in _NON_LIBRARY_DIRS for p in parts[:-1]):
+        return False
+    name = parts[-1]
+    stem = name.rsplit(".", 1)[0]
+    return not (
+        stem.startswith("test_") or stem.endswith(("_test", ".test", ".spec", "_spec"))
+        or stem in ("conftest", "setup", "noxfile")
+    )
+
+
 def _check_test_exists(
     module_path: str,
     test_files: set[str],
@@ -388,9 +407,14 @@ def detect_extension_points(
         max_dependents = max(max_dependents, d)
 
     candidates: list[ExtensionPoint] = []
+    # Features are added to library code, not to tests, examples or docs. Only fall
+    # back to everything when a project has no library code outside those folders.
+    library_only = any(_is_library_path(m.file_path) for m in modules)
 
     for mod in modules:
         mod_path = mod.file_path.replace("\\", "/")
+        if library_only and not _is_library_path(mod_path):
+            continue
         has_tests = _check_test_exists(mod_path, test_files)
 
         for node in mod.all_nodes:

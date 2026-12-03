@@ -1,0 +1,34 @@
+schema_version = "1.4"
+source = "https://github.com/pallets/click"
+
+[task]
+name = "escapevelocity/click-allow-unique-prefix-matching-in-choice-convert-wit"
+description = "Allow unique-prefix matching in Choice.convert with opt-in flag"
+keywords = ["click", "python", "feature", "medium", "parameter-type-design", "string-matching", "error-messaging", "backward-compatibility"]
+
+[metadata]
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+repository = "pallets/click"
+repository_url = "https://github.com/pallets/click"
+license = "BSD-3-Clause"
+language = "python"
+test_runner = "pytest"
+category = "feature-development"
+difficulty = "medium"
+target_file = "src/click/types.py"
+generator = "escapevelocity 1.0.0"
+models = { architect = "claude-haiku-5-5", specifier = "claude-haiku-5-5", scorer = "claude-haiku-5-5", implementer = "claude-sonnet-5-5", tester = "claude-haiku-5-5", repair = "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)" }
+quality_score = 0.866
+fail_to_pass_count = 11
+pass_to_pass_count = 2433
+validated_in_docker = true
+mutation_score = 1.0
+
+[verifier]
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 3600.0
+
+[environment]
+build_timeout_sec = 1200.0
