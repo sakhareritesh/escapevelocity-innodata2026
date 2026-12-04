@@ -172,9 +172,11 @@ and cost per model are listed in `harbor_output/GENERATION_REPORT.md`.
 | `harbor_output/VALIDATION.md/.json` | Harbor `nop` and `oracle` rewards for every task, plus the commands used |
 | `harbor_output/task-*/task.toml` | base commit, license, F2P/P2P counts, mutation score, models |
 
-Manual fixes to generated outputs: **none**. No generated file was edited by hand. Every change
-to a task was made by the pipeline: the Repair agent during calibration, or the corrected packaging
-code during `--recheck`. All of it is listed in `GENERATION_REPORT.md`.
+Manual fixes to generated outputs: **one test**. In run 5, a single feature test was added by hand to
+task 05 (`test_summary_only_keeps_default_chaining_with_previous_callback`), because no generated test
+covered the default of `replace`. Every other change to a task was made by the pipeline: the Repair
+agent during calibration, or the corrected packaging and mutation code during `--recheck`. All of it
+is listed in `GENERATION_REPORT.md`.
 
 ### Run log of the submitted output (failure cases included)
 
@@ -184,8 +186,9 @@ code during `--recheck`. All of it is listed in `GENERATION_REPORT.md`.
 | 2 | Fresh run: 8 specs, 4 tasks proven in Docker (3 needed one automatic repair each). The budget guard then refused the 5th Implementer call, because its worst case ($0.073) exceeded what was left of the $0.41 cap ($0.056). Evidence: `evidence/run2_four_tasks_budget_stop/` | $0.3537 |
 | 3 | `--resume` of run 2: reused its specs, built the next spare, and proved task 5 | $0.0334 |
 | 4 | `--resume --recheck`, no API key: re-proved all 5 tasks after two packaging fixes found by reviewing run 2's output. (a) Two oracle patches had also edited the existing `tests/test_info_dict.py`; those edits now ship with the hidden tests. (b) Three specs had list fields returned as malformed JSON strings, so two `instruction.md` files listed requirements one character per line. All 5 tasks passed again. | $0.0000 |
+| 5 | `--resume --recheck`, no API key, after reviewing the mutants that survived run 4 (tasks 02, 03 and 05 scored 5/6, 5/6 and 4/6). Three of the four survivors only changed docstring text (e.g. "if set" → "if not set"), which no test can detect. **Fix:** mutation testing now skips lines inside docstrings and other bare string statements. The fourth survivor was real: task 05's tests always passed `replace` explicitly, so flipping its default went unnoticed; one feature test was added for it. All 5 tasks re-proven with every mutant killed (6/6, 6/6, 6/6, 6/6, 5/5), and Harbor nop = 0.0 / oracle = 1.0 again. | $0.0000 |
 
-Total model spend for the submitted outputs: **$0.387** (runs 2–4). Including the failed run 1 and a
+Total model spend for the submitted outputs: **$0.387** (runs 2–5). Including the failed run 1 and a
 one-call compatibility check ($0.0018): **about $0.418**.
 
 ## 8. Limitations
@@ -194,5 +197,5 @@ one-call compatibility check ($0.0018): **about $0.418**.
   configurations exist, but only click was used and validated.
 - LLM output varies between runs, so a different run produces different tasks. Validity does not
   vary: nothing is exported without passing calibration.
-- Mutation testing uses a small operator set on added lines only (up to 6 mutants per task). It is
-  evidence of test strength, not a proof.
+- Mutation testing uses a small operator set on added code lines only (docstrings are skipped; up to
+  6 mutants per task). It is evidence of test strength, not a proof.

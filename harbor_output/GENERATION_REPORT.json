@@ -37,7 +37,7 @@
   },
   "total_cost_usd": 0.3871,
   "cost_limit_usd": 1e-09,
-  "total_time_seconds": 66.3,
+  "total_time_seconds": 44.6,
   "stages": {
     "resume": {
       "candidates": 8,
@@ -52,7 +52,7 @@
       }
     },
     "docker": {
-      "time": 0.3,
+      "time": 29.5,
       "image": "escapevelocity/click:cf19179e8e2f-9a0f3f3f"
     },
     "recheck": {
@@ -60,11 +60,11 @@
       "still_valid": 5
     },
     "build": {
-      "time": 65.0,
+      "time": 14.5,
       "built": 0,
       "valid": 5,
       "repairs": 0,
-      "work_dir": "D:\\innodata-escapevelocity\\ev_work"
+      "work_dir": "ev_work/stage"
     }
   },
   "candidates": [
@@ -110,6 +110,17 @@
           "broken_existing": 0,
           "base_seconds": 19.1,
           "solution_seconds": 19.5
+        },
+        {
+          "reason": "ok",
+          "fail_to_pass": 11,
+          "pass_to_pass": 2433,
+          "feature_total": 12,
+          "feature_failing_with_solution": 0,
+          "feature_passing_at_base": 2,
+          "broken_existing": 0,
+          "base_seconds": 4.9,
+          "solution_seconds": 4.7
         }
       ],
       "fail_to_pass": 11,
@@ -175,7 +186,7 @@
           "killed": true
         }
       ],
-      "harbor_dir": null
+      "harbor_dir": "harbor_output/task-01-allow-unique-prefix-matching-in-choice-c"
     },
     {
       "title": "Add max_lines truncation option to echo_via_pager",
@@ -219,31 +230,42 @@
           "broken_existing": 0,
           "base_seconds": 19.5,
           "solution_seconds": 19.3
+        },
+        {
+          "reason": "ok",
+          "fail_to_pass": 14,
+          "pass_to_pass": 2434,
+          "feature_total": 14,
+          "feature_failing_with_solution": 0,
+          "feature_passing_at_base": 0,
+          "broken_existing": 0,
+          "base_seconds": 4.8,
+          "solution_seconds": 4.9
         }
       ],
       "fail_to_pass": 14,
       "pass_to_pass": 2434,
       "mutation": {
         "total": 6,
-        "killed": 5,
-        "score": 0.833
+        "killed": 6,
+        "score": 1.0
       },
       "mutants": [
         {
           "file": "src/click/termui.py",
-          "line": 385,
+          "line": 389,
           "operator": "negate-condition",
-          "before": ":param max_lines: if set, at most this many lines are written to the",
-          "after": ":param max_lines: if not set, at most this many lines are written to the",
-          "reward": 1.0,
-          "killed": false
+          "before": "if max_lines is not None:",
+          "after": "if not max_lines is not None:",
+          "reward": 0.5714,
+          "killed": true
         },
         {
           "file": "src/click/termui.py",
-          "line": 390,
+          "line": 391,
           "operator": "or-to-and",
-          "before": "if not isinstance(max_lines, int) or isinstance(max_lines, bool):",
-          "after": "if not isinstance(max_lines, int) and isinstance(max_lines, bool):",
+          "before": "raise TypeError(\"max_lines must be an int or None\")",
+          "after": "raise TypeError(\"max_lines must be an int and None\")",
           "reward": 0.7857,
           "killed": true
         },
@@ -258,11 +280,20 @@
         },
         {
           "file": "src/click/termui.py",
-          "line": 410,
-          "operator": "false-to-true",
-          "before": "truncated = False",
-          "after": "truncated = True",
-          "reward": 0.5714,
+          "line": 409,
+          "operator": "true-to-false",
+          "before": "at_line_start = True",
+          "after": "at_line_start = False",
+          "reward": 0.6429,
+          "killed": true
+        },
+        {
+          "file": "src/click/termui.py",
+          "line": 416,
+          "operator": "negate-condition",
+          "before": "if at_line_start:",
+          "after": "if not at_line_start:",
+          "reward": 0.6429,
           "killed": true
         },
         {
@@ -273,18 +304,9 @@
           "after": "truncated = False",
           "reward": 0.6429,
           "killed": true
-        },
-        {
-          "file": "src/click/termui.py",
-          "line": 427,
-          "operator": "true-to-false",
-          "before": "at_line_start = True",
-          "after": "at_line_start = False",
-          "reward": 0.6429,
-          "killed": true
         }
       ],
-      "harbor_dir": null
+      "harbor_dir": "harbor_output/task-02-add-max-lines-truncation-option-to-echo"
     },
     {
       "title": "Add optional step constraint to IntRange",
@@ -328,25 +350,27 @@
           "broken_existing": 0,
           "base_seconds": 19.3,
           "solution_seconds": 19.3
+        },
+        {
+          "reason": "ok",
+          "fail_to_pass": 12,
+          "pass_to_pass": 2433,
+          "feature_total": 11,
+          "feature_failing_with_solution": 0,
+          "feature_passing_at_base": 0,
+          "broken_existing": 0,
+          "base_seconds": 4.8,
+          "solution_seconds": 4.7
         }
       ],
       "fail_to_pass": 12,
       "pass_to_pass": 2433,
       "mutation": {
         "total": 6,
-        "killed": 5,
-        "score": 0.833
+        "killed": 6,
+        "score": 1.0
       },
       "mutants": [
-        {
-          "file": "src/click/types.py",
-          "line": 755,
-          "operator": "negate-condition",
-          "before": "If ``step`` is given, a value is only accepted if its distance from",
-          "after": "If ``step`` is given, a value is only accepted if not its distance from",
-          "reward": 1.0,
-          "killed": false
-        },
         {
           "file": "src/click/types.py",
           "line": 773,
@@ -391,9 +415,18 @@
           "after": "base = 0 if not self.min is None else self.min",
           "reward": 0.4167,
           "killed": true
+        },
+        {
+          "file": "src/click/types.py",
+          "line": 806,
+          "operator": "negate-condition",
+          "before": "if self.min is None:",
+          "after": "if not self.min is None:",
+          "reward": 0.75,
+          "killed": true
         }
       ],
-      "harbor_dir": null
+      "harbor_dir": "harbor_output/task-03-add-optional-step-constraint-to-intrange"
     },
     {
       "title": "Add opt-in quote-preserving mode to split_arg_string",
@@ -426,6 +459,17 @@
           "broken_existing": 0,
           "base_seconds": 15.6,
           "solution_seconds": 15.8
+        },
+        {
+          "reason": "ok",
+          "fail_to_pass": 7,
+          "pass_to_pass": 2434,
+          "feature_total": 8,
+          "feature_failing_with_solution": 0,
+          "feature_passing_at_base": 1,
+          "broken_existing": 0,
+          "base_seconds": 4.1,
+          "solution_seconds": 4.1
         }
       ],
       "fail_to_pass": 7,
@@ -491,7 +535,7 @@
           "killed": true
         }
       ],
-      "harbor_dir": null
+      "harbor_dir": "harbor_output/task-04-add-opt-in-quote-preserving-mode-to-spli"
     },
     {
       "title": "Add optional result-count summary callable to Group.result_callback",
@@ -524,14 +568,25 @@
           "broken_existing": 0,
           "base_seconds": 15.6,
           "solution_seconds": 15.6
+        },
+        {
+          "reason": "ok",
+          "fail_to_pass": 9,
+          "pass_to_pass": 2434,
+          "feature_total": 10,
+          "feature_failing_with_solution": 0,
+          "feature_passing_at_base": 1,
+          "broken_existing": 0,
+          "base_seconds": 4.1,
+          "solution_seconds": 4.1
         }
       ],
-      "fail_to_pass": 8,
+      "fail_to_pass": 9,
       "pass_to_pass": 2434,
       "mutation": {
-        "total": 6,
-        "killed": 4,
-        "score": 0.667
+        "total": 5,
+        "killed": 5,
+        "score": 1.0
       },
       "mutants": [
         {
@@ -540,17 +595,8 @@
           "operator": "false-to-true",
           "before": "replace: bool = False,",
           "after": "replace: bool = True,",
-          "reward": 1.0,
-          "killed": false
-        },
-        {
-          "file": "src/click/core.py",
-          "line": 1942,
-          "operator": "negate-condition",
-          "before": "Only used if the group is in chain mode.",
-          "after": "Only used if not the group is in chain mode.",
-          "reward": 1.0,
-          "killed": false
+          "reward": 0.8889,
+          "killed": true
         },
         {
           "file": "src/click/core.py",
@@ -558,7 +604,7 @@
           "operator": "return-none",
           "before": "return f(inner, *args, **kwargs)",
           "after": "return None",
-          "reward": 0.875,
+          "reward": 0.7778,
           "killed": true
         },
         {
@@ -567,7 +613,7 @@
           "operator": "negate-condition",
           "before": "if summary is not None:",
           "after": "if not summary is not None:",
-          "reward": 0.25,
+          "reward": 0.2222,
           "killed": true
         },
         {
@@ -576,7 +622,7 @@
           "operator": "negate-condition",
           "before": "if self.chain:",
           "after": "if not self.chain:",
-          "reward": 0.125,
+          "reward": 0.1111,
           "killed": true
         },
         {
@@ -585,11 +631,11 @@
           "operator": "return-none",
           "before": "return result",
           "after": "return None",
-          "reward": 0.75,
+          "reward": 0.6667,
           "killed": true
         }
       ],
-      "harbor_dir": null
+      "harbor_dir": "harbor_output/task-05-add-optional-result-count-summary-callab"
     },
     {
       "title": "Add optional open-mode allowlist validation to File type",

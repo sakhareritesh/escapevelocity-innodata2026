@@ -69,13 +69,13 @@ Use `slides/05_results.png`.
 | Task | F2P | P2P | Mutants killed | nop | oracle |
 |---|---|---|---|---|---|
 | Unique-prefix matching in `Choice.convert` (opt-in) | 11 | 2433 | 6/6 | 0.0 | 1.0 |
-| `max_lines` truncation for `echo_via_pager` | 14 | 2434 | 5/6 | 0.0 | 1.0 |
-| `step` constraint for `IntRange` | 12 | 2433 | 5/6 | 0.0 | 1.0 |
+| `max_lines` truncation for `echo_via_pager` | 14 | 2434 | 6/6 | 0.0 | 1.0 |
+| `step` constraint for `IntRange` | 12 | 2433 | 6/6 | 0.0 | 1.0 |
 | Quote-preserving mode for `split_arg_string` | 7 | 2434 | 6/6 | 0.0 | 1.0 |
-| Result-count `summary` callable for `Group.result_callback` | 8 | 2434 | 4/6 | 0.0 | 1.0 |
+| Result-count `summary` callable for `Group.result_callback` | 9 | 2434 | 5/5 | 0.0 | 1.0 |
 
-**5/5 tasks pass Harbor's validation matrix.** 52 hidden feature tests in total; 3 automatic repairs;
-no manual edits to any output.
+**5/5 tasks pass Harbor's validation matrix, and every mutant is killed.** 53 FAIL_TO_PASS feature
+tests in total; 3 automatic repairs; one hand-written test (task 05, see `TECHNICAL.md`).
 
 ## Slide 9: Technologies
 

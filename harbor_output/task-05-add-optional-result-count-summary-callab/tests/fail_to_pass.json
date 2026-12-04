@@ -6,5 +6,6 @@
   "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_called_once_with_count_in_chain_mode",
   "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_exception_propagates",
   "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_for_non_chained_group",
-  "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_when_callback_raises"
+  "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_when_callback_raises",
+  "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_only_keeps_default_chaining_with_previous_callback"
 ]

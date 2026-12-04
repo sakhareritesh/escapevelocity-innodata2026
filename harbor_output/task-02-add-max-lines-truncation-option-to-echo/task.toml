@@ -22,7 +22,7 @@ quality_score = 0.834
 fail_to_pass_count = 14
 pass_to_pass_count = 2434
 validated_in_docker = true
-mutation_score = 0.833
+mutation_score = 1.0
 
 [verifier]
 timeout_sec = 900.0

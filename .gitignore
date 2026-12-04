@@ -40,3 +40,5 @@ task_packages.json
 # EscapeVelocity run artifacts (sample outputs live in harbor_output/)
 ev_work/
 harbor_jobs/
+.venv-ev/
+/click/

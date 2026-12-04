@@ -213,6 +213,39 @@ def test_positional_replace_still_binds_and_chaining_summary_once():
     assert calls == [1]
 
 
+def test_summary_only_keeps_default_chaining_with_previous_callback():
+    calls = []
+    order = []
+
+    @click.group(chain=True)
+    def cli():
+        pass
+
+    @cli.command("a")
+    def a():
+        return 1
+
+    @cli.command("b")
+    def b():
+        return 2
+
+    @cli.result_callback()
+    def first(results):
+        order.append(("first", list(results)))
+        return [r * 10 for r in results]
+
+    @cli.result_callback(summary=lambda n: calls.append(n))
+    def second(results):
+        order.append(("second", list(results)))
+        return "chained"
+
+    result = CliRunner().invoke(cli, ["a", "b"], standalone_mode=False)
+    assert result.exception is None
+    assert result.return_value == "chained"
+    assert order == [("first", [1, 2]), ("second", [10, 20])]
+    assert calls == [2]
+
+
 def test_replace_true_positional_replaces_previous_callback():
     order = []
 

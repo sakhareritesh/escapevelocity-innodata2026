@@ -181,6 +181,17 @@
             "broken_existing": 0,
             "base_seconds": 19.1,
             "solution_seconds": 19.5
+          },
+          {
+            "reason": "ok",
+            "fail_to_pass": 11,
+            "pass_to_pass": 2433,
+            "feature_total": 12,
+            "feature_failing_with_solution": 0,
+            "feature_passing_at_base": 2,
+            "broken_existing": 0,
+            "base_seconds": 4.9,
+            "solution_seconds": 4.7
           }
         ],
         "rechecked": true,
@@ -2705,7 +2716,7 @@
           "added": 34,
           "removed": 11
         },
-        "stage_dir": "D:\\innodata-escapevelocity\\ev_work\\t1-allow-unique-prefix-matching-in-choice-convert-with-opt-i"
+        "stage_dir": "ev_work/stage/t1-allow-unique-prefix-matching-in-choice-convert-with-opt-i"
       },
       "implementation": {
         "files": [
@@ -2781,7 +2792,8 @@
         "updated_existing_tests": [
           "tests/test_info_dict.py"
         ]
-      }
+      },
+      "harbor_dir": "harbor_output/task-01-allow-unique-prefix-matching-in-choice-c"
     },
     {
       "already_exists": false,
@@ -2964,6 +2976,17 @@
             "broken_existing": 0,
             "base_seconds": 19.5,
             "solution_seconds": 19.3
+          },
+          {
+            "reason": "ok",
+            "fail_to_pass": 14,
+            "pass_to_pass": 2434,
+            "feature_total": 14,
+            "feature_failing_with_solution": 0,
+            "feature_passing_at_base": 0,
+            "broken_existing": 0,
+            "base_seconds": 4.8,
+            "solution_seconds": 4.9
           }
         ],
         "rechecked": true,
@@ -5421,27 +5444,27 @@
           "tests/test_utils/test_style.py::test_unstyle_other_ansi[x\\x1b[3~y-xy]"
         ],
         "updated_existing_tests": [],
-        "mutation_score": 0.833,
+        "mutation_score": 1.0,
         "mutation": {
           "total": 6,
-          "killed": 5,
-          "score": 0.833,
+          "killed": 6,
+          "score": 1.0,
           "mutants": [
             {
               "file": "src/click/termui.py",
-              "line": 385,
+              "line": 389,
               "operator": "negate-condition",
-              "before": ":param max_lines: if set, at most this many lines are written to the",
-              "after": ":param max_lines: if not set, at most this many lines are written to the",
-              "reward": 1.0,
-              "killed": false
+              "before": "if max_lines is not None:",
+              "after": "if not max_lines is not None:",
+              "reward": 0.5714,
+              "killed": true
             },
             {
               "file": "src/click/termui.py",
-              "line": 390,
+              "line": 391,
               "operator": "or-to-and",
-              "before": "if not isinstance(max_lines, int) or isinstance(max_lines, bool):",
-              "after": "if not isinstance(max_lines, int) and isinstance(max_lines, bool):",
+              "before": "raise TypeError(\"max_lines must be an int or None\")",
+              "after": "raise TypeError(\"max_lines must be an int and None\")",
               "reward": 0.7857,
               "killed": true
             },
@@ -5456,11 +5479,20 @@
             },
             {
               "file": "src/click/termui.py",
-              "line": 410,
-              "operator": "false-to-true",
-              "before": "truncated = False",
-              "after": "truncated = True",
-              "reward": 0.5714,
+              "line": 409,
+              "operator": "true-to-false",
+              "before": "at_line_start = True",
+              "after": "at_line_start = False",
+              "reward": 0.6429,
+              "killed": true
+            },
+            {
+              "file": "src/click/termui.py",
+              "line": 416,
+              "operator": "negate-condition",
+              "before": "if at_line_start:",
+              "after": "if not at_line_start:",
+              "reward": 0.6429,
               "killed": true
             },
             {
@@ -5469,15 +5501,6 @@
               "operator": "true-to-false",
               "before": "truncated = True",
               "after": "truncated = False",
-              "reward": 0.6429,
-              "killed": true
-            },
-            {
-              "file": "src/click/termui.py",
-              "line": 427,
-              "operator": "true-to-false",
-              "before": "at_line_start = True",
-              "after": "at_line_start = False",
               "reward": 0.6429,
               "killed": true
             }
@@ -5490,7 +5513,7 @@
           "added": 49,
           "removed": 0
         },
-        "stage_dir": "D:\\innodata-escapevelocity\\ev_work\\t2-add-max-lines-truncation-option-to-echo-via-pager"
+        "stage_dir": "ev_work/stage/t2-add-max-lines-truncation-option-to-echo-via-pager"
       },
       "implementation": {
         "files": [
@@ -5552,7 +5575,8 @@
           }
         ],
         "updated_existing_tests": []
-      }
+      },
+      "harbor_dir": "harbor_output/task-02-add-max-lines-truncation-option-to-echo"
     },
     {
       "already_exists": false,
@@ -5745,6 +5769,17 @@
             "broken_existing": 0,
             "base_seconds": 19.3,
             "solution_seconds": 19.3
+          },
+          {
+            "reason": "ok",
+            "fail_to_pass": 12,
+            "pass_to_pass": 2433,
+            "feature_total": 11,
+            "feature_failing_with_solution": 0,
+            "feature_passing_at_base": 0,
+            "broken_existing": 0,
+            "base_seconds": 4.8,
+            "solution_seconds": 4.7
           }
         ],
         "rechecked": true,
@@ -8201,21 +8236,12 @@
         "updated_existing_tests": [
           "tests/test_info_dict.py"
         ],
-        "mutation_score": 0.833,
+        "mutation_score": 1.0,
         "mutation": {
           "total": 6,
-          "killed": 5,
-          "score": 0.833,
+          "killed": 6,
+          "score": 1.0,
           "mutants": [
-            {
-              "file": "src/click/types.py",
-              "line": 755,
-              "operator": "negate-condition",
-              "before": "If ``step`` is given, a value is only accepted if its distance from",
-              "after": "If ``step`` is given, a value is only accepted if not its distance from",
-              "reward": 1.0,
-              "killed": false
-            },
             {
               "file": "src/click/types.py",
               "line": 773,
@@ -8260,6 +8286,15 @@
               "after": "base = 0 if not self.min is None else self.min",
               "reward": 0.4167,
               "killed": true
+            },
+            {
+              "file": "src/click/types.py",
+              "line": 806,
+              "operator": "negate-condition",
+              "before": "if self.min is None:",
+              "after": "if not self.min is None:",
+              "reward": 0.75,
+              "killed": true
             }
           ]
         },
@@ -8270,7 +8305,7 @@
           "added": 58,
           "removed": 0
         },
-        "stage_dir": "D:\\innodata-escapevelocity\\ev_work\\t3-add-optional-step-constraint-to-intrange"
+        "stage_dir": "ev_work/stage/t3-add-optional-step-constraint-to-intrange"
       },
       "implementation": {
         "files": [
@@ -8338,7 +8373,8 @@
         "updated_existing_tests": [
           "tests/test_info_dict.py"
         ]
-      }
+      },
+      "harbor_dir": "harbor_output/task-03-add-optional-step-constraint-to-intrange"
     },
     {
       "already_exists": false,
@@ -8475,6 +8511,17 @@
             "broken_existing": 0,
             "base_seconds": 15.6,
             "solution_seconds": 15.8
+          },
+          {
+            "reason": "ok",
+            "fail_to_pass": 7,
+            "pass_to_pass": 2434,
+            "feature_total": 8,
+            "feature_failing_with_solution": 0,
+            "feature_passing_at_base": 1,
+            "broken_existing": 0,
+            "base_seconds": 4.1,
+            "solution_seconds": 4.1
           }
         ],
         "rechecked": true,
@@ -10994,7 +11041,7 @@
           "added": 59,
           "removed": 1
         },
-        "stage_dir": "D:\\innodata-escapevelocity\\ev_work\\t4-add-opt-in-quote-preserving-mode-to-split-arg-string"
+        "stage_dir": "ev_work/stage/t4-add-opt-in-quote-preserving-mode-to-split-arg-string"
       },
       "implementation": {
         "files": [
@@ -11078,7 +11125,8 @@
         "One approach: when keep_quotes is True, use shlex with posix=False-like raw tracking, or track character offsets via lex.instream position and slice the original string per token.",
         "Alternatively write a small character scanner for the keep_quotes branch and leave the shlex path untouched for the default."
       ],
-      "public_interface": "def split_arg_string(string: str, *, keep_quotes: bool = False) -> list[str]\n\nNew parameter: keep_quotes (keyword-only, default False). When True, returned tokens preserve the surrounding quote characters and backslash escapes from the input as raw source substrings. No new exceptions. Partial/incomplete input never raises; for keep_quotes=True the partial token is returned as raw source text."
+      "public_interface": "def split_arg_string(string: str, *, keep_quotes: bool = False) -> list[str]\n\nNew parameter: keep_quotes (keyword-only, default False). When True, returned tokens preserve the surrounding quote characters and backslash escapes from the input as raw source substrings. No new exceptions. Partial/incomplete input never raises; for keep_quotes=True the partial token is returned as raw source text.",
+      "harbor_dir": "harbor_output/task-04-add-opt-in-quote-preserving-mode-to-spli"
     },
     {
       "already_exists": false,
@@ -11229,6 +11277,17 @@
             "broken_existing": 0,
             "base_seconds": 15.6,
             "solution_seconds": 15.6
+          },
+          {
+            "reason": "ok",
+            "fail_to_pass": 9,
+            "pass_to_pass": 2434,
+            "feature_total": 10,
+            "feature_failing_with_solution": 0,
+            "feature_passing_at_base": 1,
+            "broken_existing": 0,
+            "base_seconds": 4.1,
+            "solution_seconds": 4.1
           }
         ],
         "rechecked": true,
@@ -11241,7 +11300,8 @@
           "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_called_once_with_count_in_chain_mode",
           "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_exception_propagates",
           "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_for_non_chained_group",
-          "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_when_callback_raises"
+          "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_when_callback_raises",
+          "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_only_keeps_default_chaining_with_previous_callback"
         ],
         "pass_to_pass": [
           "tests/test_abort_interrupt.py::test_interrupt_while_exiting_after_success",
@@ -13680,11 +13740,11 @@
           "tests/test_utils/test_style.py::test_unstyle_other_ansi[x\\x1b[3~y-xy]"
         ],
         "updated_existing_tests": [],
-        "mutation_score": 0.667,
+        "mutation_score": 1.0,
         "mutation": {
-          "total": 6,
-          "killed": 4,
-          "score": 0.667,
+          "total": 5,
+          "killed": 5,
+          "score": 1.0,
           "mutants": [
             {
               "file": "src/click/core.py",
@@ -13692,17 +13752,8 @@
               "operator": "false-to-true",
               "before": "replace: bool = False,",
               "after": "replace: bool = True,",
-              "reward": 1.0,
-              "killed": false
-            },
-            {
-              "file": "src/click/core.py",
-              "line": 1942,
-              "operator": "negate-condition",
-              "before": "Only used if the group is in chain mode.",
-              "after": "Only used if not the group is in chain mode.",
-              "reward": 1.0,
-              "killed": false
+              "reward": 0.8889,
+              "killed": true
             },
             {
               "file": "src/click/core.py",
@@ -13710,7 +13761,7 @@
               "operator": "return-none",
               "before": "return f(inner, *args, **kwargs)",
               "after": "return None",
-              "reward": 0.875,
+              "reward": 0.7778,
               "killed": true
             },
             {
@@ -13719,7 +13770,7 @@
               "operator": "negate-condition",
               "before": "if summary is not None:",
               "after": "if not summary is not None:",
-              "reward": 0.25,
+              "reward": 0.2222,
               "killed": true
             },
             {
@@ -13728,7 +13779,7 @@
               "operator": "negate-condition",
               "before": "if self.chain:",
               "after": "if not self.chain:",
-              "reward": 0.125,
+              "reward": 0.1111,
               "killed": true
             },
             {
@@ -13737,7 +13788,7 @@
               "operator": "return-none",
               "before": "return result",
               "after": "return None",
-              "reward": 0.75,
+              "reward": 0.6667,
               "killed": true
             }
           ]
@@ -13749,7 +13800,7 @@
           "added": 35,
           "removed": 7
         },
-        "stage_dir": "D:\\innodata-escapevelocity\\ev_work\\t5-add-optional-result-count-summary-callable-to-group-resul"
+        "stage_dir": "ev_work/stage/t5-add-optional-result-count-summary-callable-to-group-resul"
       },
       "implementation": {
         "files": [
@@ -13765,7 +13816,7 @@
         "feature_tests": [
           {
             "path": "tests/test_ev_add_optional_result_count_summary_callab.py",
-            "content": "from __future__ import annotations\n\nimport click\nfrom click.testing import CliRunner\n\n\ndef _chain_group(results_sink=None):\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.command(\"c\")\n    def c():\n        return 3\n\n    return cli\n\n\ndef test_summary_called_once_with_count_in_chain_mode():\n    calls = []\n    received = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.command(\"c\")\n    def c():\n        return 3\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        received.append(list(results))\n        return \"done\"\n\n    result = CliRunner().invoke(cli, [\"a\", \"b\", \"c\"], standalone_mode=False)\n    assert result.exception is None\n    assert received == [[1, 2, 3]]\n    assert calls == [3]\n\n\ndef test_summary_called_after_main_callback():\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.result_callback(summary=lambda n: order.append((\"summary\", n)))\n    def process(results):\n        order.append(\"main\")\n        return sum(results)\n\n    result = CliRunner().invoke(cli, [\"a\", \"b\"], standalone_mode=False)\n    assert result.exception is None\n    assert order == [\"main\", (\"summary\", 2)]\n\n\ndef test_summary_not_called_for_non_chained_group():\n    calls = []\n    received = []\n\n    @click.group()\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 7\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        received.append(results)\n        return \"ok\"\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert calls == []\n    assert received == [7]\n\n\ndef test_result_callback_return_value_unchanged_with_summary():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 4\n\n    seen = []\n\n    @cli.result_callback(summary=lambda n: seen.append(n))\n    def process(results):\n        return (\"total\", sum(results))\n\n    ctx_result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert ctx_result.exception is None\n    assert ctx_result.return_value == (\"total\", 4)\n    assert seen == [1]\n\n\ndef test_no_summary_chain_mode_unchanged():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def process(results):\n        click.echo(f\"results={results}\")\n\n    result = CliRunner().invoke(cli, [\"a\"])\n    assert result.exception is None\n    assert result.exit_code == 0\n    assert result.output == \"results=[1]\\n\"\n\n\ndef test_summary_not_called_when_callback_raises():\n    calls = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        raise ValueError(\"boom\")\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert isinstance(result.exception, ValueError)\n    assert str(result.exception) == \"boom\"\n    assert calls == []\n\n\ndef test_summary_exception_propagates():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    def bad_summary(n):\n        raise RuntimeError(\"summary failed\")\n\n    @cli.result_callback(summary=bad_summary)\n    def process(results):\n        return None\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert isinstance(result.exception, RuntimeError)\n    assert str(result.exception) == \"summary failed\"\n\n\ndef test_positional_replace_still_binds_and_chaining_summary_once():\n    calls = []\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def first(results):\n        order.append(\"first\")\n        return results\n\n    @cli.result_callback(False, summary=lambda n: calls.append(n))\n    def second(results):\n        order.append(\"second\")\n        return results\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert order == [\"first\", \"second\"]\n    assert calls == [1]\n\n\ndef test_replace_true_positional_replaces_previous_callback():\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def first(results):\n        order.append(\"first\")\n        return results\n\n    @cli.result_callback(True, summary=lambda n: order.append((\"summary\", n)))\n    def second(results):\n        order.append(\"second\")\n        return \"replaced\"\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert result.return_value == \"replaced\"\n    assert order == [\"second\", (\"summary\", 1)]\n"
+            "content": "from __future__ import annotations\n\nimport click\nfrom click.testing import CliRunner\n\n\ndef _chain_group(results_sink=None):\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.command(\"c\")\n    def c():\n        return 3\n\n    return cli\n\n\ndef test_summary_called_once_with_count_in_chain_mode():\n    calls = []\n    received = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.command(\"c\")\n    def c():\n        return 3\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        received.append(list(results))\n        return \"done\"\n\n    result = CliRunner().invoke(cli, [\"a\", \"b\", \"c\"], standalone_mode=False)\n    assert result.exception is None\n    assert received == [[1, 2, 3]]\n    assert calls == [3]\n\n\ndef test_summary_called_after_main_callback():\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.result_callback(summary=lambda n: order.append((\"summary\", n)))\n    def process(results):\n        order.append(\"main\")\n        return sum(results)\n\n    result = CliRunner().invoke(cli, [\"a\", \"b\"], standalone_mode=False)\n    assert result.exception is None\n    assert order == [\"main\", (\"summary\", 2)]\n\n\ndef test_summary_not_called_for_non_chained_group():\n    calls = []\n    received = []\n\n    @click.group()\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 7\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        received.append(results)\n        return \"ok\"\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert calls == []\n    assert received == [7]\n\n\ndef test_result_callback_return_value_unchanged_with_summary():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 4\n\n    seen = []\n\n    @cli.result_callback(summary=lambda n: seen.append(n))\n    def process(results):\n        return (\"total\", sum(results))\n\n    ctx_result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert ctx_result.exception is None\n    assert ctx_result.return_value == (\"total\", 4)\n    assert seen == [1]\n\n\ndef test_no_summary_chain_mode_unchanged():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def process(results):\n        click.echo(f\"results={results}\")\n\n    result = CliRunner().invoke(cli, [\"a\"])\n    assert result.exception is None\n    assert result.exit_code == 0\n    assert result.output == \"results=[1]\\n\"\n\n\ndef test_summary_not_called_when_callback_raises():\n    calls = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        raise ValueError(\"boom\")\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert isinstance(result.exception, ValueError)\n    assert str(result.exception) == \"boom\"\n    assert calls == []\n\n\ndef test_summary_exception_propagates():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    def bad_summary(n):\n        raise RuntimeError(\"summary failed\")\n\n    @cli.result_callback(summary=bad_summary)\n    def process(results):\n        return None\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert isinstance(result.exception, RuntimeError)\n    assert str(result.exception) == \"summary failed\"\n\n\ndef test_positional_replace_still_binds_and_chaining_summary_once():\n    calls = []\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def first(results):\n        order.append(\"first\")\n        return results\n\n    @cli.result_callback(False, summary=lambda n: calls.append(n))\n    def second(results):\n        order.append(\"second\")\n        return results\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert order == [\"first\", \"second\"]\n    assert calls == [1]\n\n\ndef test_summary_only_keeps_default_chaining_with_previous_callback():\n    calls = []\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.result_callback()\n    def first(results):\n        order.append((\"first\", list(results)))\n        return [r * 10 for r in results]\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def second(results):\n        order.append((\"second\", list(results)))\n        return \"chained\"\n\n    result = CliRunner().invoke(cli, [\"a\", \"b\"], standalone_mode=False)\n    assert result.exception is None\n    assert result.return_value == \"chained\"\n    assert order == [(\"first\", [1, 2]), (\"second\", [10, 20])]\n    assert calls == [2]\n\n\ndef test_replace_true_positional_replaces_previous_callback():\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def first(results):\n        order.append(\"first\")\n        return results\n\n    @cli.result_callback(True, summary=lambda n: order.append((\"summary\", n)))\n    def second(results):\n        order.append(\"second\")\n        return \"replaced\"\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert result.return_value == \"replaced\"\n    assert order == [\"second\", (\"summary\", 1)]\n"
           }
         ],
         "tests": [
@@ -13802,12 +13853,17 @@
             "requirement": "R1/R8: positional replace=False works; chained callbacks summary called once per invocation"
           },
           {
+            "name": "test_summary_only_keeps_default_chaining_with_previous_callback",
+            "requirement": "R1, R8: summary passed alone keeps the default replace=False, so the callback chains with the previously registered one"
+          },
+          {
             "name": "test_replace_true_positional_replaces_previous_callback",
             "requirement": "R1/R8: replace=True positional replaces previous callback; summary applied to new callback"
           }
         ],
         "updated_existing_tests": []
-      }
+      },
+      "harbor_dir": "harbor_output/task-05-add-optional-result-count-summary-callab"
     }
   ],
   "candidates": [
@@ -13989,6 +14045,17 @@
             "broken_existing": 0,
             "base_seconds": 19.1,
             "solution_seconds": 19.5
+          },
+          {
+            "reason": "ok",
+            "fail_to_pass": 11,
+            "pass_to_pass": 2433,
+            "feature_total": 12,
+            "feature_failing_with_solution": 0,
+            "feature_passing_at_base": 2,
+            "broken_existing": 0,
+            "base_seconds": 4.9,
+            "solution_seconds": 4.7
           }
         ],
         "rechecked": true,
@@ -16513,7 +16580,7 @@
           "added": 34,
           "removed": 11
         },
-        "stage_dir": "D:\\innodata-escapevelocity\\ev_work\\t1-allow-unique-prefix-matching-in-choice-convert-with-opt-i"
+        "stage_dir": "ev_work/stage/t1-allow-unique-prefix-matching-in-choice-convert-with-opt-i"
       },
       "implementation": {
         "files": [
@@ -16589,7 +16656,8 @@
         "updated_existing_tests": [
           "tests/test_info_dict.py"
         ]
-      }
+      },
+      "harbor_dir": "harbor_output/task-01-allow-unique-prefix-matching-in-choice-c"
     },
     {
       "already_exists": false,
@@ -16772,6 +16840,17 @@
             "broken_existing": 0,
             "base_seconds": 19.5,
             "solution_seconds": 19.3
+          },
+          {
+            "reason": "ok",
+            "fail_to_pass": 14,
+            "pass_to_pass": 2434,
+            "feature_total": 14,
+            "feature_failing_with_solution": 0,
+            "feature_passing_at_base": 0,
+            "broken_existing": 0,
+            "base_seconds": 4.8,
+            "solution_seconds": 4.9
           }
         ],
         "rechecked": true,
@@ -19229,27 +19308,27 @@
           "tests/test_utils/test_style.py::test_unstyle_other_ansi[x\\x1b[3~y-xy]"
         ],
         "updated_existing_tests": [],
-        "mutation_score": 0.833,
+        "mutation_score": 1.0,
         "mutation": {
           "total": 6,
-          "killed": 5,
-          "score": 0.833,
+          "killed": 6,
+          "score": 1.0,
           "mutants": [
             {
               "file": "src/click/termui.py",
-              "line": 385,
+              "line": 389,
               "operator": "negate-condition",
-              "before": ":param max_lines: if set, at most this many lines are written to the",
-              "after": ":param max_lines: if not set, at most this many lines are written to the",
-              "reward": 1.0,
-              "killed": false
+              "before": "if max_lines is not None:",
+              "after": "if not max_lines is not None:",
+              "reward": 0.5714,
+              "killed": true
             },
             {
               "file": "src/click/termui.py",
-              "line": 390,
+              "line": 391,
               "operator": "or-to-and",
-              "before": "if not isinstance(max_lines, int) or isinstance(max_lines, bool):",
-              "after": "if not isinstance(max_lines, int) and isinstance(max_lines, bool):",
+              "before": "raise TypeError(\"max_lines must be an int or None\")",
+              "after": "raise TypeError(\"max_lines must be an int and None\")",
               "reward": 0.7857,
               "killed": true
             },
@@ -19264,11 +19343,20 @@
             },
             {
               "file": "src/click/termui.py",
-              "line": 410,
-              "operator": "false-to-true",
-              "before": "truncated = False",
-              "after": "truncated = True",
-              "reward": 0.5714,
+              "line": 409,
+              "operator": "true-to-false",
+              "before": "at_line_start = True",
+              "after": "at_line_start = False",
+              "reward": 0.6429,
+              "killed": true
+            },
+            {
+              "file": "src/click/termui.py",
+              "line": 416,
+              "operator": "negate-condition",
+              "before": "if at_line_start:",
+              "after": "if not at_line_start:",
+              "reward": 0.6429,
               "killed": true
             },
             {
@@ -19277,15 +19365,6 @@
               "operator": "true-to-false",
               "before": "truncated = True",
               "after": "truncated = False",
-              "reward": 0.6429,
-              "killed": true
-            },
-            {
-              "file": "src/click/termui.py",
-              "line": 427,
-              "operator": "true-to-false",
-              "before": "at_line_start = True",
-              "after": "at_line_start = False",
               "reward": 0.6429,
               "killed": true
             }
@@ -19298,7 +19377,7 @@
           "added": 49,
           "removed": 0
         },
-        "stage_dir": "D:\\innodata-escapevelocity\\ev_work\\t2-add-max-lines-truncation-option-to-echo-via-pager"
+        "stage_dir": "ev_work/stage/t2-add-max-lines-truncation-option-to-echo-via-pager"
       },
       "implementation": {
         "files": [
@@ -19360,7 +19439,8 @@
           }
         ],
         "updated_existing_tests": []
-      }
+      },
+      "harbor_dir": "harbor_output/task-02-add-max-lines-truncation-option-to-echo"
     },
     {
       "already_exists": false,
@@ -19553,6 +19633,17 @@
             "broken_existing": 0,
             "base_seconds": 19.3,
             "solution_seconds": 19.3
+          },
+          {
+            "reason": "ok",
+            "fail_to_pass": 12,
+            "pass_to_pass": 2433,
+            "feature_total": 11,
+            "feature_failing_with_solution": 0,
+            "feature_passing_at_base": 0,
+            "broken_existing": 0,
+            "base_seconds": 4.8,
+            "solution_seconds": 4.7
           }
         ],
         "rechecked": true,
@@ -22009,21 +22100,12 @@
         "updated_existing_tests": [
           "tests/test_info_dict.py"
         ],
-        "mutation_score": 0.833,
+        "mutation_score": 1.0,
         "mutation": {
           "total": 6,
-          "killed": 5,
-          "score": 0.833,
+          "killed": 6,
+          "score": 1.0,
           "mutants": [
-            {
-              "file": "src/click/types.py",
-              "line": 755,
-              "operator": "negate-condition",
-              "before": "If ``step`` is given, a value is only accepted if its distance from",
-              "after": "If ``step`` is given, a value is only accepted if not its distance from",
-              "reward": 1.0,
-              "killed": false
-            },
             {
               "file": "src/click/types.py",
               "line": 773,
@@ -22068,6 +22150,15 @@
               "after": "base = 0 if not self.min is None else self.min",
               "reward": 0.4167,
               "killed": true
+            },
+            {
+              "file": "src/click/types.py",
+              "line": 806,
+              "operator": "negate-condition",
+              "before": "if self.min is None:",
+              "after": "if not self.min is None:",
+              "reward": 0.75,
+              "killed": true
             }
           ]
         },
@@ -22078,7 +22169,7 @@
           "added": 58,
           "removed": 0
         },
-        "stage_dir": "D:\\innodata-escapevelocity\\ev_work\\t3-add-optional-step-constraint-to-intrange"
+        "stage_dir": "ev_work/stage/t3-add-optional-step-constraint-to-intrange"
       },
       "implementation": {
         "files": [
@@ -22146,7 +22237,8 @@
         "updated_existing_tests": [
           "tests/test_info_dict.py"
         ]
-      }
+      },
+      "harbor_dir": "harbor_output/task-03-add-optional-step-constraint-to-intrange"
     },
     {
       "already_exists": false,
@@ -22283,6 +22375,17 @@
             "broken_existing": 0,
             "base_seconds": 15.6,
             "solution_seconds": 15.8
+          },
+          {
+            "reason": "ok",
+            "fail_to_pass": 7,
+            "pass_to_pass": 2434,
+            "feature_total": 8,
+            "feature_failing_with_solution": 0,
+            "feature_passing_at_base": 1,
+            "broken_existing": 0,
+            "base_seconds": 4.1,
+            "solution_seconds": 4.1
           }
         ],
         "rechecked": true,
@@ -24802,7 +24905,7 @@
           "added": 59,
           "removed": 1
         },
-        "stage_dir": "D:\\innodata-escapevelocity\\ev_work\\t4-add-opt-in-quote-preserving-mode-to-split-arg-string"
+        "stage_dir": "ev_work/stage/t4-add-opt-in-quote-preserving-mode-to-split-arg-string"
       },
       "implementation": {
         "files": [
@@ -24886,7 +24989,8 @@
         "One approach: when keep_quotes is True, use shlex with posix=False-like raw tracking, or track character offsets via lex.instream position and slice the original string per token.",
         "Alternatively write a small character scanner for the keep_quotes branch and leave the shlex path untouched for the default."
       ],
-      "public_interface": "def split_arg_string(string: str, *, keep_quotes: bool = False) -> list[str]\n\nNew parameter: keep_quotes (keyword-only, default False). When True, returned tokens preserve the surrounding quote characters and backslash escapes from the input as raw source substrings. No new exceptions. Partial/incomplete input never raises; for keep_quotes=True the partial token is returned as raw source text."
+      "public_interface": "def split_arg_string(string: str, *, keep_quotes: bool = False) -> list[str]\n\nNew parameter: keep_quotes (keyword-only, default False). When True, returned tokens preserve the surrounding quote characters and backslash escapes from the input as raw source substrings. No new exceptions. Partial/incomplete input never raises; for keep_quotes=True the partial token is returned as raw source text.",
+      "harbor_dir": "harbor_output/task-04-add-opt-in-quote-preserving-mode-to-spli"
     },
     {
       "already_exists": false,
@@ -25037,6 +25141,17 @@
             "broken_existing": 0,
             "base_seconds": 15.6,
             "solution_seconds": 15.6
+          },
+          {
+            "reason": "ok",
+            "fail_to_pass": 9,
+            "pass_to_pass": 2434,
+            "feature_total": 10,
+            "feature_failing_with_solution": 0,
+            "feature_passing_at_base": 1,
+            "broken_existing": 0,
+            "base_seconds": 4.1,
+            "solution_seconds": 4.1
           }
         ],
         "rechecked": true,
@@ -25049,7 +25164,8 @@
           "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_called_once_with_count_in_chain_mode",
           "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_exception_propagates",
           "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_for_non_chained_group",
-          "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_when_callback_raises"
+          "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_when_callback_raises",
+          "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_only_keeps_default_chaining_with_previous_callback"
         ],
         "pass_to_pass": [
           "tests/test_abort_interrupt.py::test_interrupt_while_exiting_after_success",
@@ -27488,11 +27604,11 @@
           "tests/test_utils/test_style.py::test_unstyle_other_ansi[x\\x1b[3~y-xy]"
         ],
         "updated_existing_tests": [],
-        "mutation_score": 0.667,
+        "mutation_score": 1.0,
         "mutation": {
-          "total": 6,
-          "killed": 4,
-          "score": 0.667,
+          "total": 5,
+          "killed": 5,
+          "score": 1.0,
           "mutants": [
             {
               "file": "src/click/core.py",
@@ -27500,17 +27616,8 @@
               "operator": "false-to-true",
               "before": "replace: bool = False,",
               "after": "replace: bool = True,",
-              "reward": 1.0,
-              "killed": false
-            },
-            {
-              "file": "src/click/core.py",
-              "line": 1942,
-              "operator": "negate-condition",
-              "before": "Only used if the group is in chain mode.",
-              "after": "Only used if not the group is in chain mode.",
-              "reward": 1.0,
-              "killed": false
+              "reward": 0.8889,
+              "killed": true
             },
             {
               "file": "src/click/core.py",
@@ -27518,7 +27625,7 @@
               "operator": "return-none",
               "before": "return f(inner, *args, **kwargs)",
               "after": "return None",
-              "reward": 0.875,
+              "reward": 0.7778,
               "killed": true
             },
             {
@@ -27527,7 +27634,7 @@
               "operator": "negate-condition",
               "before": "if summary is not None:",
               "after": "if not summary is not None:",
-              "reward": 0.25,
+              "reward": 0.2222,
               "killed": true
             },
             {
@@ -27536,7 +27643,7 @@
               "operator": "negate-condition",
               "before": "if self.chain:",
               "after": "if not self.chain:",
-              "reward": 0.125,
+              "reward": 0.1111,
               "killed": true
             },
             {
@@ -27545,7 +27652,7 @@
               "operator": "return-none",
               "before": "return result",
               "after": "return None",
-              "reward": 0.75,
+              "reward": 0.6667,
               "killed": true
             }
           ]
@@ -27557,7 +27664,7 @@
           "added": 35,
           "removed": 7
         },
-        "stage_dir": "D:\\innodata-escapevelocity\\ev_work\\t5-add-optional-result-count-summary-callable-to-group-resul"
+        "stage_dir": "ev_work/stage/t5-add-optional-result-count-summary-callable-to-group-resul"
       },
       "implementation": {
         "files": [
@@ -27573,7 +27680,7 @@
         "feature_tests": [
           {
             "path": "tests/test_ev_add_optional_result_count_summary_callab.py",
-            "content": "from __future__ import annotations\n\nimport click\nfrom click.testing import CliRunner\n\n\ndef _chain_group(results_sink=None):\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.command(\"c\")\n    def c():\n        return 3\n\n    return cli\n\n\ndef test_summary_called_once_with_count_in_chain_mode():\n    calls = []\n    received = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.command(\"c\")\n    def c():\n        return 3\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        received.append(list(results))\n        return \"done\"\n\n    result = CliRunner().invoke(cli, [\"a\", \"b\", \"c\"], standalone_mode=False)\n    assert result.exception is None\n    assert received == [[1, 2, 3]]\n    assert calls == [3]\n\n\ndef test_summary_called_after_main_callback():\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.result_callback(summary=lambda n: order.append((\"summary\", n)))\n    def process(results):\n        order.append(\"main\")\n        return sum(results)\n\n    result = CliRunner().invoke(cli, [\"a\", \"b\"], standalone_mode=False)\n    assert result.exception is None\n    assert order == [\"main\", (\"summary\", 2)]\n\n\ndef test_summary_not_called_for_non_chained_group():\n    calls = []\n    received = []\n\n    @click.group()\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 7\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        received.append(results)\n        return \"ok\"\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert calls == []\n    assert received == [7]\n\n\ndef test_result_callback_return_value_unchanged_with_summary():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 4\n\n    seen = []\n\n    @cli.result_callback(summary=lambda n: seen.append(n))\n    def process(results):\n        return (\"total\", sum(results))\n\n    ctx_result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert ctx_result.exception is None\n    assert ctx_result.return_value == (\"total\", 4)\n    assert seen == [1]\n\n\ndef test_no_summary_chain_mode_unchanged():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def process(results):\n        click.echo(f\"results={results}\")\n\n    result = CliRunner().invoke(cli, [\"a\"])\n    assert result.exception is None\n    assert result.exit_code == 0\n    assert result.output == \"results=[1]\\n\"\n\n\ndef test_summary_not_called_when_callback_raises():\n    calls = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        raise ValueError(\"boom\")\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert isinstance(result.exception, ValueError)\n    assert str(result.exception) == \"boom\"\n    assert calls == []\n\n\ndef test_summary_exception_propagates():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    def bad_summary(n):\n        raise RuntimeError(\"summary failed\")\n\n    @cli.result_callback(summary=bad_summary)\n    def process(results):\n        return None\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert isinstance(result.exception, RuntimeError)\n    assert str(result.exception) == \"summary failed\"\n\n\ndef test_positional_replace_still_binds_and_chaining_summary_once():\n    calls = []\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def first(results):\n        order.append(\"first\")\n        return results\n\n    @cli.result_callback(False, summary=lambda n: calls.append(n))\n    def second(results):\n        order.append(\"second\")\n        return results\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert order == [\"first\", \"second\"]\n    assert calls == [1]\n\n\ndef test_replace_true_positional_replaces_previous_callback():\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def first(results):\n        order.append(\"first\")\n        return results\n\n    @cli.result_callback(True, summary=lambda n: order.append((\"summary\", n)))\n    def second(results):\n        order.append(\"second\")\n        return \"replaced\"\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert result.return_value == \"replaced\"\n    assert order == [\"second\", (\"summary\", 1)]\n"
+            "content": "from __future__ import annotations\n\nimport click\nfrom click.testing import CliRunner\n\n\ndef _chain_group(results_sink=None):\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.command(\"c\")\n    def c():\n        return 3\n\n    return cli\n\n\ndef test_summary_called_once_with_count_in_chain_mode():\n    calls = []\n    received = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.command(\"c\")\n    def c():\n        return 3\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        received.append(list(results))\n        return \"done\"\n\n    result = CliRunner().invoke(cli, [\"a\", \"b\", \"c\"], standalone_mode=False)\n    assert result.exception is None\n    assert received == [[1, 2, 3]]\n    assert calls == [3]\n\n\ndef test_summary_called_after_main_callback():\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.result_callback(summary=lambda n: order.append((\"summary\", n)))\n    def process(results):\n        order.append(\"main\")\n        return sum(results)\n\n    result = CliRunner().invoke(cli, [\"a\", \"b\"], standalone_mode=False)\n    assert result.exception is None\n    assert order == [\"main\", (\"summary\", 2)]\n\n\ndef test_summary_not_called_for_non_chained_group():\n    calls = []\n    received = []\n\n    @click.group()\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 7\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        received.append(results)\n        return \"ok\"\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert calls == []\n    assert received == [7]\n\n\ndef test_result_callback_return_value_unchanged_with_summary():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 4\n\n    seen = []\n\n    @cli.result_callback(summary=lambda n: seen.append(n))\n    def process(results):\n        return (\"total\", sum(results))\n\n    ctx_result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert ctx_result.exception is None\n    assert ctx_result.return_value == (\"total\", 4)\n    assert seen == [1]\n\n\ndef test_no_summary_chain_mode_unchanged():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def process(results):\n        click.echo(f\"results={results}\")\n\n    result = CliRunner().invoke(cli, [\"a\"])\n    assert result.exception is None\n    assert result.exit_code == 0\n    assert result.output == \"results=[1]\\n\"\n\n\ndef test_summary_not_called_when_callback_raises():\n    calls = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def process(results):\n        raise ValueError(\"boom\")\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert isinstance(result.exception, ValueError)\n    assert str(result.exception) == \"boom\"\n    assert calls == []\n\n\ndef test_summary_exception_propagates():\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    def bad_summary(n):\n        raise RuntimeError(\"summary failed\")\n\n    @cli.result_callback(summary=bad_summary)\n    def process(results):\n        return None\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert isinstance(result.exception, RuntimeError)\n    assert str(result.exception) == \"summary failed\"\n\n\ndef test_positional_replace_still_binds_and_chaining_summary_once():\n    calls = []\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def first(results):\n        order.append(\"first\")\n        return results\n\n    @cli.result_callback(False, summary=lambda n: calls.append(n))\n    def second(results):\n        order.append(\"second\")\n        return results\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert order == [\"first\", \"second\"]\n    assert calls == [1]\n\n\ndef test_summary_only_keeps_default_chaining_with_previous_callback():\n    calls = []\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.command(\"b\")\n    def b():\n        return 2\n\n    @cli.result_callback()\n    def first(results):\n        order.append((\"first\", list(results)))\n        return [r * 10 for r in results]\n\n    @cli.result_callback(summary=lambda n: calls.append(n))\n    def second(results):\n        order.append((\"second\", list(results)))\n        return \"chained\"\n\n    result = CliRunner().invoke(cli, [\"a\", \"b\"], standalone_mode=False)\n    assert result.exception is None\n    assert result.return_value == \"chained\"\n    assert order == [(\"first\", [1, 2]), (\"second\", [10, 20])]\n    assert calls == [2]\n\n\ndef test_replace_true_positional_replaces_previous_callback():\n    order = []\n\n    @click.group(chain=True)\n    def cli():\n        pass\n\n    @cli.command(\"a\")\n    def a():\n        return 1\n\n    @cli.result_callback()\n    def first(results):\n        order.append(\"first\")\n        return results\n\n    @cli.result_callback(True, summary=lambda n: order.append((\"summary\", n)))\n    def second(results):\n        order.append(\"second\")\n        return \"replaced\"\n\n    result = CliRunner().invoke(cli, [\"a\"], standalone_mode=False)\n    assert result.exception is None\n    assert result.return_value == \"replaced\"\n    assert order == [\"second\", (\"summary\", 1)]\n"
           }
         ],
         "tests": [
@@ -27610,12 +27717,17 @@
             "requirement": "R1/R8: positional replace=False works; chained callbacks summary called once per invocation"
           },
           {
+            "name": "test_summary_only_keeps_default_chaining_with_previous_callback",
+            "requirement": "R1, R8: summary passed alone keeps the default replace=False, so the callback chains with the previously registered one"
+          },
+          {
             "name": "test_replace_true_positional_replaces_previous_callback",
             "requirement": "R1/R8: replace=True positional replaces previous callback; summary applied to new callback"
           }
         ],
         "updated_existing_tests": []
-      }
+      },
+      "harbor_dir": "harbor_output/task-05-add-optional-result-count-summary-callab"
     },
     {
       "already_exists": false,
@@ -28056,7 +28168,7 @@
       }
     }
   },
-  "total_time": 66.3,
+  "total_time": 44.6,
   "stages": {
     "resume": {
       "candidates": 8,
@@ -28071,7 +28183,7 @@
       }
     },
     "docker": {
-      "time": 0.3,
+      "time": 29.5,
       "image": "escapevelocity/click:cf19179e8e2f-9a0f3f3f"
     },
     "recheck": {
@@ -28079,11 +28191,11 @@
       "still_valid": 5
     },
     "build": {
-      "time": 65.0,
+      "time": 14.5,
       "built": 0,
       "valid": 5,
       "repairs": 0,
-      "work_dir": "D:\\innodata-escapevelocity\\ev_work"
+      "work_dir": "ev_work/stage"
     }
   },
   "stopped_reason": "",

@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-12-03T16:39:34",
+  "generated_at": "2026-12-04T16:13:13",
   "harbor_commands": {
-    "nop": "harbor run -p D:\\innodata-escapevelocity\\harbor_output -a nop -k 1 -o <out_dir> --no-delete -y",
-    "oracle": "harbor run -p D:\\innodata-escapevelocity\\harbor_output -a oracle -k 1 -o <out_dir> --no-delete -y"
+    "nop": "harbor run -p harbor_output -a nop -k 1 -o <out_dir> --no-delete -y",
+    "oracle": "harbor run -p harbor_output -a oracle -k 1 -o <out_dir> --no-delete -y"
   },
   "jobs": {
     "nop": {
-      "job_dir": "D:\\innodata-escapevelocity\\harbor_jobs\\nop\\2026-12-03__16-37-38",
-      "seconds": 57.5
+      "job_dir": "harbor_jobs/nop/2026-12-04__16-12-33",
+      "seconds": 21.7
     },
     "oracle": {
-      "job_dir": "D:\\innodata-escapevelocity\\harbor_jobs\\oracle\\2026-12-03__16-38-36",
-      "seconds": 60.3
+      "job_dir": "harbor_jobs/oracle/2026-12-04__16-12-54",
+      "seconds": 19.9
     }
   },
   "tasks": [
@@ -36,7 +36,7 @@
       "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
       "f2p": 14,
       "p2p": 2434,
-      "mutation_score": 0.833,
+      "mutation_score": 1.0,
       "nop_reward": 0.0,
       "oracle_reward": 1.0,
       "nop_error": "",
@@ -50,7 +50,7 @@
       "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
       "f2p": 12,
       "p2p": 2433,
-      "mutation_score": 0.833,
+      "mutation_score": 1.0,
       "nop_reward": 0.0,
       "oracle_reward": 1.0,
       "nop_error": "",
@@ -76,9 +76,9 @@
       "title": "Add optional result-count summary callable to Group.result_callback",
       "difficulty": "medium",
       "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
-      "f2p": 8,
+      "f2p": 9,
       "p2p": 2434,
-      "mutation_score": 0.667,
+      "mutation_score": 1.0,
       "nop_reward": 0.0,
       "oracle_reward": 1.0,
       "nop_error": "",

@@ -8,6 +8,7 @@ no longer all pass against it.
 
 from __future__ import annotations
 
+import ast
 import difflib
 import re
 import shutil
@@ -67,6 +68,23 @@ def _is_code_line(line: str) -> bool:
     return bool(s) and not s.startswith(("#", '"""', "'''", "@")) and not s.startswith(("import ", "from "))
 
 
+def _docstring_lines(source: str) -> set[int]:
+    """0-based indexes of lines inside docstrings or other bare string statements.
+
+    Mutating prose there cannot change behaviour, so such mutants always survive.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return set()
+    lines: set[int] = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)):
+            lines.update(range(node.lineno - 1, (node.end_lineno or node.lineno)))
+    return lines
+
+
 def generate_mutants(
     repo_path: str,
     solution_files: dict[str, str],
@@ -78,9 +96,10 @@ def generate_mutants(
             continue
         original = read_repo_file(repo_path, path)
         lines = content.split("\n")
+        prose = _docstring_lines(content)
         for idx in _added_lines(original, content):
             line = lines[idx]
-            if not _is_code_line(line):
+            if idx in prose or not _is_code_line(line):
                 continue
             per_line: list[Mutant] = []
             for op_name, pattern, repl in _OPERATORS:

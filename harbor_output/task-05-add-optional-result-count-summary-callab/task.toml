@@ -19,10 +19,10 @@ target_file = "src/click/core.py"
 generator = "escapevelocity 1.0.0"
 models = { architect = "claude-haiku-5-5", specifier = "claude-haiku-5-5", scorer = "claude-haiku-5-5", implementer = "claude-sonnet-5-5", tester = "claude-haiku-5-5", repair = "claude-haiku-5-5 (tests) / claude-sonnet-5-5 (code)" }
 quality_score = 0.792
-fail_to_pass_count = 8
+fail_to_pass_count = 9
 pass_to_pass_count = 2434
 validated_in_docker = true
-mutation_score = 0.667
+mutation_score = 1.0
 
 [verifier]
 timeout_sec = 900.0
