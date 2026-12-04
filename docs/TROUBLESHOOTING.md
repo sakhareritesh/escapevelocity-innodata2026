@@ -26,7 +26,8 @@ python -m escapevelocity.cli --help   # works even when the script folder is not
 
 **tree-sitter build or import errors**
 
-The CLI needs Python **3.11 or newer** (`requires-python = ">=3.11"`). The `tree-sitter-*` grammar
+The CLI needs Python **3.11 or newer** (`requires-python = ">=3.11"`); Harbor needs **3.12 or newer**
+(see below). The `tree-sitter-*` grammar
 packages ship prebuilt wheels for current Python versions. On an older interpreter pip falls back to
 building from source and fails. Check with `python --version` and recreate the virtual environment
 with a supported interpreter.
@@ -127,6 +128,19 @@ pip install "harbor==0.25.*"
 ```
 
 Install it into the same environment as `ev`, so it is on the same `PATH`.
+
+**`pip install "harbor==0.25.*"`: `No matching distribution found`**
+
+Harbor 0.25 requires Python **3.12 or newer**. pip says so in a line like
+`Ignored the following versions that require a different python version`. The `ev` CLI itself runs
+on 3.11, so `ev analyze` and `ev generate` (including `--recheck`) work there, but Harbor does not.
+Create a 3.12+ environment and install both into it:
+
+```bash
+python3.12 -m venv .venv             # Windows: py -3.12 -m venv .venv
+source .venv/bin/activate            # PowerShell: .venv\Scripts\Activate.ps1
+pip install -e cli "harbor==0.25.*"
+```
 
 **`no task.toml found under '<dir>'.`**
 

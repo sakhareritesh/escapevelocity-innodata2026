@@ -62,12 +62,24 @@ task-01-<slug>/
 
 ## Quick start
 
-Prerequisites: Python 3.11+, Git, Docker (running), Harbor 0.25, an Anthropic API key.
+Prerequisites: Git, Docker (running), Python (see below), and an Anthropic API key. The key is not
+needed to re-verify the submitted tasks.
+
+| What you run | Python version |
+|---|---|
+| `ev` CLI: `ev analyze`, `ev generate` (including the keyless `--recheck` below) | **3.11 or newer** |
+| Harbor 0.25: `ev harbor-validate`, `harbor run` | **3.12 or newer** (Harbor's own requirement) |
+
+Simplest: use **one Python 3.12+ environment** for everything. Tested with 3.11 (CLI) and 3.14 (CLI
+and Harbor). On 3.11 you can generate and re-prove tasks in Docker, but `pip install "harbor==0.25.*"`
+fails, so the Harbor nop/oracle check needs a 3.12+ environment.
 
 ```bash
-# 1. Install the CLI and Harbor
+# 1. Install the CLI and Harbor in a Python 3.12+ virtual environment
+python3.12 -m venv .venv             # Windows: py -3.12 -m venv .venv
+source .venv/bin/activate            # PowerShell: .venv\Scripts\Activate.ps1
 pip install -e cli
-pip install "harbor==0.25.*"
+pip install "harbor==0.25.*"         # needs Python 3.12+ (leave out on 3.11)
 
 # 2. Starter repository at the base commit (clean working tree required)
 git clone https://github.com/pallets/click

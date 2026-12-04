@@ -27,7 +27,8 @@ and what a change needs before it is merged.
 
 ## Development setup
 
-Prerequisites: Python 3.11+, Git, Docker. For the dashboard also Node.js 20+ and a Supabase project.
+Prerequisites: Python 3.12+ (the `ev` CLI alone runs on 3.11+, but Harbor 0.25 needs 3.12+), Git,
+Docker. For the dashboard also Node.js 20+ and a Supabase project.
 
 ```bash
 git clone https://github.com/sakhareritesh/escapevelocity-innodata2026
