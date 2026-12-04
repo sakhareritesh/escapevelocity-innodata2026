@@ -195,6 +195,7 @@ and `oracle` (reference patch) must score **1.0** on every task. Writes `VALIDAT
 | `--jobs` | | `./harbor_jobs` | Where Harbor writes job results, one subfolder per agent. |
 | `--concurrency` | `-n` | `3` | Trials run concurrently. |
 | `--agents` | | `nop,oracle` | Comma-separated Harbor agents to run. |
+| `--evidence` | | `./evidence/harbor_validation` | Copy each agent's raw Harbor job here (absolute paths rewritten as relative) so it can be committed. Pass `""` to skip. |
 
 Requires `harbor` on `PATH` (`pip install "harbor==0.25.*"`) and a running Docker daemon.
 

@@ -1,0 +1,117 @@
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  8%]
+................................x....................................... [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 23%]
+.......................................................................F [ 26%]
+FFFFFFFFFFFFF........................................................... [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 34%]
+........................................................................ [ 37%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 61%]
+..................................................sssssssssssssssssssss. [ 64%]
+.................ss..................................................... [ 66%]
+........................................................................ [ 69%]
+........................................................................ [ 72%]
+.....................s.................................................. [ 75%]
+........................................................................ [ 78%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 96%]
+........................................................................ [ 98%]
+.........................                                                [100%]
+=================================== FAILURES ===================================
+______________________ test_max_lines_truncates_generator ______________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:38: in test_max_lines_truncates_generator
+    echo_via_pager(gen, max_lines=3)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+__________________ test_max_lines_no_notice_when_within_limit __________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:48: in test_max_lines_no_notice_when_within_limit
+    echo_via_pager([f"l{i}\n" for i in range(5)], max_lines=5)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+____________________ test_max_lines_splits_multiline_chunk _____________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:56: in test_max_lines_splits_multiline_chunk
+    echo_via_pager("a\nb\nc\n", max_lines=2)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+_________________ test_max_lines_trailing_partial_line_counts __________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:64: in test_max_lines_trailing_partial_line_counts
+    echo_via_pager(["a\n", "b"], max_lines=2)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+___________________ test_max_lines_exact_boundary_no_notice ____________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:76: in test_max_lines_exact_boundary_no_notice
+    echo_via_pager("a\nb\n", max_lines=2)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+__________________ test_max_lines_non_str_elements_converted ___________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:86: in test_max_lines_non_str_elements_converted
+    echo_via_pager([1, 2, 3], max_lines=2)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+________________ test_max_lines_non_str_elements_with_newlines _________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:94: in test_max_lines_non_str_elements_with_newlines
+    echo_via_pager([1, "\n", 2, "\n", 3], max_lines=2)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+_________________ test_max_lines_limits_generator_consumption __________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:109: in test_max_lines_limits_generator_consumption
+    echo_via_pager(gen(), max_lines=3)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+______________ test_max_lines_non_positive_raises_value_error[0] _______________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:119: in test_max_lines_non_positive_raises_value_error
+    echo_via_pager(["a\n"], max_lines=bad)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+______________ test_max_lines_non_positive_raises_value_error[-1] ______________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:119: in test_max_lines_non_positive_raises_value_error
+    echo_via_pager(["a\n"], max_lines=bad)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+_______________ test_max_lines_wrong_type_raises_type_error[2.0] _______________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:128: in test_max_lines_wrong_type_raises_type_error
+    with pytest.raises(TypeError, match="^max_lines must be an int or None$"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: 
+E   - echo_via_pager() got an unexpected keyword argument 'max_lines'
+E   + max_lines must be an int or None
+______________ test_max_lines_wrong_type_raises_type_error[True] _______________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:128: in test_max_lines_wrong_type_raises_type_error
+    with pytest.raises(TypeError, match="^max_lines must be an int or None$"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: 
+E   - echo_via_pager() got an unexpected keyword argument 'max_lines'
+E   + max_lines must be an int or None
+________________ test_max_lines_wrong_type_raises_type_error[3] ________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:128: in test_max_lines_wrong_type_raises_type_error
+    with pytest.raises(TypeError, match="^max_lines must be an int or None$"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: 
+E   - echo_via_pager() got an unexpected keyword argument 'max_lines'
+E   + max_lines must be an int or None
+________________________ test_max_lines_none_unchanged _________________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:137: in test_max_lines_none_unchanged
+    echo_via_pager(["a\n", "b\n", "c\n"], max_lines=None)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+=========================== short test summary info ============================
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_truncates_generator
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_no_notice_when_within_limit
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_splits_multiline_chunk
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_trailing_partial_line_counts
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_exact_boundary_no_notice
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_str_elements_converted
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_str_elements_with_newlines
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_limits_generator_consumption
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_positive_raises_value_error[0]
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_positive_raises_value_error[-1]
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_wrong_type_raises_type_error[2.0]
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_wrong_type_raises_type_error[True]
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_wrong_type_raises_type_error[3]
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_none_unchanged
+14 failed, 2434 passed, 24 skipped, 31000 deselected, 1 xfailed in 2.51s

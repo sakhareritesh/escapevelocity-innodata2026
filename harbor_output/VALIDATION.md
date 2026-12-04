@@ -1,6 +1,6 @@
 # Harbor validation evidence
 
-Generated: 2026-12-04T16:13:13
+Generated: 2026-12-04T16:21:48
 
 | Task | Difficulty | FAIL_TO_PASS | PASS_TO_PASS | Mutation score | nop reward | oracle reward | Result |
 |---|---|---|---|---|---|---|---|
@@ -16,3 +16,10 @@ Commands:
 
     harbor run -p harbor_output -a nop -k 1 -o <out_dir> --no-delete -y
     harbor run -p harbor_output -a oracle -k 1 -o <out_dir> --no-delete -y
+
+Raw Harbor output (paths relative to the repository root). Each trial folder holds
+`verifier/reward.txt`, `verifier/grading.json` (FAIL_TO_PASS / PASS_TO_PASS breakdown),
+`verifier/pytest.log` and `verifier/test_results.json` (outcome of every test):
+
+- nop: `evidence/harbor_validation/nop/`
+- oracle: `evidence/harbor_validation/oracle/`

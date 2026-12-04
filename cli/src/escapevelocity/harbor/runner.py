@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import time
 import tomllib
@@ -28,6 +29,59 @@ class AgentRun:
     seconds: float
     exit_code: int
     rewards: dict[str, TrialReward] = field(default_factory=dict)
+
+
+def _portable(path: str | Path) -> str:
+    """A path relative to the working directory, with forward slashes, so evidence is machine-independent."""
+    if not str(path):
+        return ""
+    try:
+        rel = os.path.relpath(Path(path).resolve(), Path.cwd())
+    except ValueError:                       # different drive on Windows
+        return Path(path).as_posix()
+    return Path(rel).as_posix()
+
+
+def _path_spellings(path: Path) -> list[str]:
+    """Ways an absolute path can appear in Harbor output, longest first."""
+    p = path.resolve()
+    spellings = {p.as_uri(), p.as_posix(), str(p), json.dumps(str(p))[1:-1]}
+    return sorted((s for s in spellings if s), key=len, reverse=True)
+
+
+_TEXT_SUFFIXES = {".json", ".log", ".txt", ".toml", ".md"}
+
+
+def archive_jobs(runs: dict[str, AgentRun], dest: str) -> dict[str, str]:
+    """Copy each agent's Harbor job into ``dest/<agent>/`` with absolute paths made relative.
+
+    Returns agent -> archived directory (relative), for VALIDATION.json.
+    """
+    archived: dict[str, str] = {}
+    for agent, run in runs.items():
+        if not run.job_dir or not Path(run.job_dir).is_dir():
+            continue
+        src = Path(run.job_dir)
+        target = Path(dest) / agent
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(src, target)
+        replacement = _portable(target)
+        spellings = _path_spellings(src)
+        for f in target.rglob("*"):
+            if not f.is_file() or f.suffix not in _TEXT_SUFFIXES:
+                continue
+            try:
+                text = f.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            new = text
+            for s in spellings:
+                new = new.replace(s, replacement)
+            if new != text:
+                f.write_text(new, encoding="utf-8")
+        archived[agent] = replacement
+    return archived
 
 
 def find_task_dirs(root: str) -> list[Path]:
@@ -116,7 +170,7 @@ def task_meta(task_dir: Path) -> dict:
     }
 
 
-def build_evidence(tasks_root: str, runs: dict[str, AgentRun]) -> dict:
+def build_evidence(tasks_root: str, runs: dict[str, AgentRun], archived: dict[str, str] | None = None) -> dict:
     rows = []
     for task_dir in find_task_dirs(tasks_root):
         name = task_dir.name
@@ -137,10 +191,17 @@ def build_evidence(tasks_root: str, runs: dict[str, AgentRun]) -> dict:
     return {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "harbor_commands": {
-            agent: f"harbor run -p {tasks_root} -a {agent} -k 1 -o <out_dir> --no-delete -y"
+            agent: f"harbor run -p {_portable(tasks_root)} -a {agent} -k 1 -o <out_dir> --no-delete -y"
             for agent in runs
         },
-        "jobs": {a: {"job_dir": r.job_dir, "seconds": r.seconds} for a, r in runs.items()},
+        "jobs": {
+            a: {
+                "job_dir": _portable(r.job_dir),
+                "seconds": r.seconds,
+                **({"evidence_dir": archived[a]} if archived and a in archived else {}),
+            }
+            for a, r in runs.items()
+        },
         "tasks": rows,
         "summary": {
             "tasks": len(rows),
@@ -181,5 +242,15 @@ def write_evidence(tasks_root: str, evidence: dict) -> tuple[Path, Path]:
     ]
     for cmd in evidence["harbor_commands"].values():
         lines.append(f"    {cmd}")
+    kept = {a: j["evidence_dir"] for a, j in evidence["jobs"].items() if j.get("evidence_dir")}
+    if kept:
+        lines += [
+            "",
+            "Raw Harbor output (paths relative to the repository root). Each trial folder holds",
+            "`verifier/reward.txt`, `verifier/grading.json` (FAIL_TO_PASS / PASS_TO_PASS breakdown),",
+            "`verifier/pytest.log` and `verifier/test_results.json` (outcome of every test):",
+            "",
+        ]
+        lines += [f"- {a}: `{d}/`" for a, d in kept.items()]
     md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return json_path, md_path

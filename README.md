@@ -11,7 +11,7 @@ Submitted configuration: **pallets/click 8.5.1**, base commit `cf19179e8e2fd54c6
 |---|---|
 | Runnable source | `cli/` (the `ev` command) |
 | Sample outputs (5 task packages) | `harbor_output/task-*` |
-| Validation evidence | `harbor_output/VALIDATION.md` (Harbor nop/oracle), `harbor_output/GENERATION_REPORT.md` (calibration, repairs, rejected candidates, mutation testing, cost) |
+| Validation evidence | `harbor_output/VALIDATION.md` (Harbor nop/oracle), `evidence/harbor_validation/` (raw Harbor output: per-trial reward, grading and pytest log), `harbor_output/GENERATION_REPORT.md` (calibration, repairs, rejected candidates, mutation testing, cost) |
 | Technical explanation | [`TECHNICAL.md`](TECHNICAL.md) |
 | CLI / API references, troubleshooting | [`docs/`](docs/) (see [Documentation](#documentation)) |
 
@@ -97,6 +97,27 @@ Single-task Harbor commands, as given in the participant guide:
 harbor run -p harbor_output/task-01-<slug> -a nop    -k 1 -o ./nop_out    --no-delete -y
 harbor run -p harbor_output/task-01-<slug> -a oracle -k 1 -o ./oracle_out --no-delete -y
 ```
+
+`ev harbor-validate` also copies Harbor's raw output into `evidence/harbor_validation/{nop,oracle}/`,
+with machine-specific absolute paths rewritten as relative ones. Each trial folder has
+`verifier/reward.txt`, `verifier/grading.json` (FAIL_TO_PASS / PASS_TO_PASS breakdown),
+`verifier/pytest.log` and `verifier/test_results.json` (the outcome of every test).
+
+## Notes for reviewers
+
+- **Two tasks ship an updated copy of an existing test file.** Tasks 01 and 03 add a key to the dict
+  returned by `to_info_dict()`, so one expectation in click's `tests/test_info_dict.py` has to change.
+  Their hidden tests include that file, which replaces the original at grading time. Each copy differs
+  from click's original by exactly one added line (`"allow_prefix": False` in task 01, `"step": None`
+  in task 03). The one test that needs the change becomes a FAIL_TO_PASS test; the other 37 tests in
+  the file stay in PASS_TO_PASS, so regression coverage of that file is unchanged. The agent is told
+  about this in `instruction.md`.
+- **Building a task image needs internet access.** `environment/Dockerfile` clones click from GitHub
+  at the pinned base commit and installs it with pip. Grading itself runs inside the built image and
+  needs no network.
+- **Five tasks were requested and five were produced.** The run proposes spare candidates; three were
+  not built because the run's budget cap was reached. They are listed with the reason in
+  `harbor_output/GENERATION_REPORT.md`. Use `--tasks` and `--budget` to make more.
 
 ## CLI reference
 

@@ -1,17 +1,19 @@
 {
-  "generated_at": "2026-12-04T16:13:13",
+  "generated_at": "2026-12-04T16:21:48",
   "harbor_commands": {
     "nop": "harbor run -p harbor_output -a nop -k 1 -o <out_dir> --no-delete -y",
     "oracle": "harbor run -p harbor_output -a oracle -k 1 -o <out_dir> --no-delete -y"
   },
   "jobs": {
     "nop": {
-      "job_dir": "harbor_jobs/nop/2026-12-04__16-12-33",
-      "seconds": 21.7
+      "job_dir": "harbor_jobs/nop/2026-12-04__16-21-08",
+      "seconds": 20.7,
+      "evidence_dir": "evidence/harbor_validation/nop"
     },
     "oracle": {
-      "job_dir": "harbor_jobs/oracle/2026-12-04__16-12-54",
-      "seconds": 19.9
+      "job_dir": "harbor_jobs/oracle/2026-12-04__16-21-28",
+      "seconds": 20.0,
+      "evidence_dir": "evidence/harbor_validation/oracle"
     }
   },
   "tasks": [

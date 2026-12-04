@@ -761,17 +761,24 @@ def harbor_validate(
     jobs_dir: str = typer.Option("./harbor_jobs", "--jobs", help="Where Harbor writes job results."),
     concurrency: int = typer.Option(3, "--concurrency", "-n", help="Trials run concurrently."),
     agents: str = typer.Option("nop,oracle", "--agents", help="Comma-separated agents to run."),
+    evidence_dir: str = typer.Option(
+        "./evidence/harbor_validation", "--evidence",
+        help="Copy the raw Harbor jobs here (absolute paths made relative) so they can be committed. Empty to skip.",
+    ),
 ) -> None:
     """Run the official Harbor validation matrix on exported tasks.
 
     nop (no changes) must score 0.0 and oracle (reference patch) must score 1.0.
-    Writes VALIDATION.md / VALIDATION.json next to the tasks.
+    Writes VALIDATION.md / VALIDATION.json next to the tasks and keeps the raw
+    Harbor output (reward, grading, pytest log per trial) under --evidence.
     """
     import shutil
     from rich.panel import Panel
     from rich.table import Table
 
-    from escapevelocity.harbor.runner import build_evidence, find_task_dirs, run_agent, write_evidence
+    from escapevelocity.harbor.runner import (
+        archive_jobs, build_evidence, find_task_dirs, run_agent, write_evidence,
+    )
 
     tasks = find_task_dirs(tasks_dir)
     if not tasks:
@@ -793,7 +800,8 @@ def harbor_validate(
         console.print(f"  [dim]{agent}: finished in {runs[agent].seconds:.0f}s -> {runs[agent].job_dir}[/dim]")
         console.print()
 
-    evidence = build_evidence(tasks_dir, runs)
+    archived = archive_jobs(runs, evidence_dir) if evidence_dir else {}
+    evidence = build_evidence(tasks_dir, runs, archived)
     json_path, md_path = write_evidence(tasks_dir, evidence)
 
     table = Table(show_header=True, header_style="bold", box=None, padding=(0, 2))
@@ -813,6 +821,8 @@ def harbor_validate(
     console.print(Panel(table, title=f"[bold]{s['passed']}/{s['tasks']} tasks pass (nop = 0.0, oracle = 1.0)",
                         border_style="green" if s["passed"] == s["tasks"] else "red", padding=(0, 1)))
     console.print(f"  [bold green][OK][/bold green] Evidence written to {md_path} and {json_path.name}")
+    if archived:
+        console.print(f"  [bold green][OK][/bold green] Raw Harbor output kept in {evidence_dir}")
     console.print()
     if s["passed"] != s["tasks"]:
         raise typer.Exit(1)

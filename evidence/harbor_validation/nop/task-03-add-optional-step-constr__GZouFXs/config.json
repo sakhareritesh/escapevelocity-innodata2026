@@ -1,0 +1,16 @@
+{
+    "task": {
+        "path": "harbor_output/task-03-add-optional-step-constraint-to-intrange",
+        "source": "harbor_output"
+    },
+    "trial_name": "task-03-add-optional-step-constr__GZouFXs",
+    "trials_dir": "harbor_jobs/nop/2026-12-04__16-21-08",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "2331116e-2a30-4dca-8264-ff6de35e9f6f"
+}

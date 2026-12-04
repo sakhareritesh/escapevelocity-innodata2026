@@ -1,0 +1,30 @@
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+______________________ test_parameter[IntRange ParamType] ______________________
+tests/test_info_dict.py:215: in test_parameter
+    assert out == expect
+E   AssertionError: assert {'min': 0, 'm...': False, ...} == {'param_type'...max': 10, ...}
+E     
+E     Omitting 7 identical items, use -vv to show
+E     Right contains 1 more item:
+E     {'step': None}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_accepts_on_grid_values_from_min
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_base_zero_when_min_none
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_message_exact_with_min
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_message_exact_without_min
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_invalid_construction_raises
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_clamp_then_step_check
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_open_bound_message_takes_precedence
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_edge_cases_negative_and_max
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_string_input_converted_then_checked
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_info_dict_and_repr
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_failure_reported_through_cli
+FAILED tests/test_info_dict.py::test_parameter[IntRange ParamType] - Assertio...
+12 failed, 2433 passed, 24 skipped, 31000 deselected, 1 xfailed in 2.51s
+
+EscapeVelocity grading
+  FAIL_TO_PASS (feature tests)   : 0/12 passed
+  PASS_TO_PASS (regression tests): 2433/2433 passed
+  reward = 0.0

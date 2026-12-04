@@ -1,0 +1,30 @@
+tests/test_ev_add_optional_result_count_summary_callab.py:205: in test_positional_replace_still_binds_and_chaining_summary_once
+    @cli.result_callback(False, summary=lambda n: calls.append(n))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+_______ test_summary_only_keeps_default_chaining_with_previous_callback ________
+tests/test_ev_add_optional_result_count_summary_callab.py:237: in test_summary_only_keeps_default_chaining_with_previous_callback
+    @cli.result_callback(summary=lambda n: calls.append(n))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+___________ test_replace_true_positional_replaces_previous_callback ____________
+tests/test_ev_add_optional_result_count_summary_callab.py:265: in test_replace_true_positional_replaces_previous_callback
+    @cli.result_callback(True, summary=lambda n: order.append(("summary", n)))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+=========================== short test summary info ============================
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_called_once_with_count_in_chain_mode
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_called_after_main_callback
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_for_non_chained_group
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_result_callback_return_value_unchanged_with_summary
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_when_callback_raises
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_exception_propagates
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_positional_replace_still_binds_and_chaining_summary_once
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_only_keeps_default_chaining_with_previous_callback
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_replace_true_positional_replaces_previous_callback
+9 failed, 2435 passed, 24 skipped, 31000 deselected, 1 xfailed in 2.37s
+
+EscapeVelocity grading
+  FAIL_TO_PASS (feature tests)   : 0/9 passed
+  PASS_TO_PASS (regression tests): 2434/2434 passed
+  reward = 0.0

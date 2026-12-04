@@ -1,0 +1,13 @@
+{
+    "task": {
+        "path": "harbor_output/task-03-add-optional-step-constraint-to-intrange",
+        "source": "harbor_output"
+    },
+    "trial_name": "task-03-add-optional-step-constr__qPkV2Qn",
+    "trials_dir": "harbor_jobs/oracle/2026-12-04__16-21-28",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "35f91f02-9303-46ba-8c9a-a03db8f27303"
+}

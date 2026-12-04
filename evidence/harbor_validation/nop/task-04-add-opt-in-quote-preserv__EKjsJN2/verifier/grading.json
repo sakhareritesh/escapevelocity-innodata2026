@@ -1,0 +1,20 @@
+{
+  "reward": 0.0,
+  "fail_to_pass": {
+    "total": 7,
+    "passed": 0,
+    "failed": [
+      "tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_empty_and_whitespace_return_empty_list",
+      "tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_incomplete_input_does_not_raise",
+      "tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_is_keyword_only_with_false_default",
+      "tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_mixed_segments_are_raw_substring",
+      "tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_preserves_backslash_escapes",
+      "tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_preserves_single_and_double_quotes",
+      "tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_round_trip_reproduces_default_split"
+    ]
+  },
+  "pass_to_pass": {
+    "total": 2434,
+    "failed": []
+  }
+}

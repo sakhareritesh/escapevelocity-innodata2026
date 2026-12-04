@@ -1,0 +1,113 @@
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  8%]
+................................x....................................... [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 23%]
+.......................................................................F [ 26%]
+FFFFFFFFFF.............................................F................ [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 34%]
+........................................................................ [ 37%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 61%]
+...............................................sssssssssssssssssssss.... [ 64%]
+..............ss........................................................ [ 67%]
+........................................................................ [ 69%]
+........................................................................ [ 72%]
+..................s..................................................... [ 75%]
+........................................................................ [ 78%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+......................                                                   [100%]
+=================================== FAILURES ===================================
+__________________ test_step_accepts_on_grid_values_from_min ___________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:12: in test_step_accepts_on_grid_values_from_min
+    rng = IntRange(min=1, step=5)
+          ^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+______________________ test_step_base_zero_when_min_none _______________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:23: in test_step_base_zero_when_min_none
+    rng = IntRange(max=10, step=5)
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+_______________________ test_step_message_exact_with_min _______________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:34: in test_step_message_exact_with_min
+    IntRange(min=1, step=5).convert(2, None, None)
+    ^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+_____________________ test_step_message_exact_without_min ______________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:42: in test_step_message_exact_without_min
+    IntRange(max=10, step=5).convert(3, None, None)
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+____________________ test_step_invalid_construction_raises _____________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:51: in test_step_invalid_construction_raises
+    IntRange(step=bad)
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+_______________________ test_step_clamp_then_step_check ________________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:57: in test_step_clamp_then_step_check
+    rng = IntRange(min=0, max=10, step=2, clamp=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+________________ test_step_open_bound_message_takes_precedence _________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:67: in test_step_open_bound_message_takes_precedence
+    rng = IntRange(min=1, step=5, min_open=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+____________________ test_step_edge_cases_negative_and_max _____________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:78: in test_step_edge_cases_negative_and_max
+    neg = IntRange(min=-5, step=3)
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+________________ test_step_string_input_converted_then_checked _________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:101: in test_step_string_input_converted_then_checked
+    rng = IntRange(min=1, step=5)
+          ^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+_________________________ test_step_info_dict_and_repr _________________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:110: in test_step_info_dict_and_repr
+    assert IntRange(min=1, max=10, step=5).to_info_dict()["step"] == 5
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+____________________ test_step_failure_reported_through_cli ____________________
+tests/test_ev_add_optional_step_constraint_to_intrange.py:119: in test_step_failure_reported_through_cli
+    @click.option("--n", type=click.IntRange(min=1, step=5))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: _NumberRangeBase.__init__() got an unexpected keyword argument 'step'
+______________________ test_parameter[IntRange ParamType] ______________________
+tests/test_info_dict.py:215: in test_parameter
+    assert out == expect
+E   AssertionError: assert {'min': 0, 'm...': False, ...} == {'param_type'...max': 10, ...}
+E     
+E     Omitting 7 identical items, use -vv to show
+E     Right contains 1 more item:
+E     {'step': None}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_accepts_on_grid_values_from_min
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_base_zero_when_min_none
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_message_exact_with_min
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_message_exact_without_min
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_invalid_construction_raises
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_clamp_then_step_check
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_open_bound_message_takes_precedence
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_edge_cases_negative_and_max
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_string_input_converted_then_checked
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_info_dict_and_repr
+FAILED tests/test_ev_add_optional_step_constraint_to_intrange.py::test_step_failure_reported_through_cli
+FAILED tests/test_info_dict.py::test_parameter[IntRange ParamType] - Assertio...
+12 failed, 2433 passed, 24 skipped, 31000 deselected, 1 xfailed in 2.51s

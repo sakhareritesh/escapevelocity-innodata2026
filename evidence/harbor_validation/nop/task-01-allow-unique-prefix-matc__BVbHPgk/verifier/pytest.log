@@ -1,0 +1,108 @@
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  8%]
+................................x....................................... [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 23%]
+.......................................................................F [ 26%]
+..FFFFFFFFF..........................................F.................. [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 34%]
+........................................................................ [ 37%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 61%]
+................................................sssssssssssssssssssss... [ 64%]
+...............ss....................................................... [ 67%]
+........................................................................ [ 69%]
+........................................................................ [ 72%]
+...................s.................................................... [ 75%]
+........................................................................ [ 78%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+.......................                                                  [100%]
+=================================== FAILURES ===================================
+______________ test_choice_allow_prefix_default_false_and_stored _______________
+tests/test_ev_allow_unique_prefix_matching_in_choice_c.py:15: in test_choice_allow_prefix_default_false_and_stored
+    assert choice.allow_prefix is False
+           ^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'Choice' object has no attribute 'allow_prefix'
+________________ test_choice_prefix_unique_match_returns_choice ________________
+tests/test_ev_allow_unique_prefix_matching_in_choice_c.py:37: in test_choice_prefix_unique_match_returns_choice
+    assert Choice(["apple", "banana"], allow_prefix=True).convert(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'allow_prefix'
+__________ test_choice_prefix_ambiguous_raises_with_matches_in_order ___________
+tests/test_ev_allow_unique_prefix_matching_in_choice_c.py:48: in test_choice_prefix_ambiguous_raises_with_matches_in_order
+    choice = Choice(["apple", "apricot", "banana"], allow_prefix=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'allow_prefix'
+___________________ test_choice_exact_match_wins_over_prefix ___________________
+tests/test_ev_allow_unique_prefix_matching_in_choice_c.py:59: in test_choice_exact_match_wins_over_prefix
+    assert Choice(["a", "ab"], allow_prefix=True).convert("a", None, None) == "a"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'allow_prefix'
+_____________________ test_choice_prefix_case_sensitivity ______________________
+tests/test_ev_allow_unique_prefix_matching_in_choice_c.py:66: in test_choice_prefix_case_sensitivity
+    insensitive = Choice(["Apple"], allow_prefix=True, case_sensitive=False)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'allow_prefix'
+____________________ test_choice_prefix_empty_string_fails _____________________
+tests/test_ev_allow_unique_prefix_matching_in_choice_c.py:78: in test_choice_prefix_empty_string_fails
+    Choice(["apple"], allow_prefix=True).convert("", None, None)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'allow_prefix'
+______________ test_choice_prefix_duplicate_original_counts_once _______________
+tests/test_ev_allow_unique_prefix_matching_in_choice_c.py:84: in test_choice_prefix_duplicate_original_counts_once
+    choice = Choice(["apple", "apple", "banana"], allow_prefix=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'allow_prefix'
+_____________ test_choice_prefix_enum_members_use_str_for_display ______________
+tests/test_ev_allow_unique_prefix_matching_in_choice_c.py:99: in test_choice_prefix_enum_members_use_str_for_display
+    choice = Choice(list(Color), allow_prefix=True, case_sensitive=False)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'allow_prefix'
+_________________ test_choice_info_dict_includes_allow_prefix __________________
+tests/test_ev_allow_unique_prefix_matching_in_choice_c.py:109: in test_choice_info_dict_includes_allow_prefix
+    assert Choice(["x"], allow_prefix=True).to_info_dict()["allow_prefix"] is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'allow_prefix'
+________________________ test_choice_prefix_through_cli ________________________
+tests/test_ev_allow_unique_prefix_matching_in_choice_c.py:115: in test_choice_prefix_through_cli
+    @click.option("--fruit", type=click.Choice(["apple", "banana"], allow_prefix=True))
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'allow_prefix'
+_______________________ test_parameter[Choice ParamType] _______________________
+tests/test_info_dict.py:215: in test_parameter
+    assert out == expect
+E   AssertionError: assert {'choices': (...me': 'choice'} == {'param_type'...': False, ...}
+E     
+E     Omitting 4 identical items, use -vv to show
+E     Right contains 1 more item:
+E     {'allow_prefix': False}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_allow_prefix_default_false_and_stored
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_unique_match_returns_choice
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_ambiguous_raises_with_matches_in_order
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_exact_match_wins_over_prefix
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_case_sensitivity
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_empty_string_fails
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_duplicate_original_counts_once
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_enum_members_use_str_for_display
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_info_dict_includes_allow_prefix
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_through_cli
+FAILED tests/test_info_dict.py::test_parameter[Choice ParamType] - AssertionE...
+11 failed, 2435 passed, 24 skipped, 31000 deselected, 1 xfailed in 2.49s

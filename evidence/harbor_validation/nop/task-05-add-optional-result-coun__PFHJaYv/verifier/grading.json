@@ -1,0 +1,22 @@
+{
+  "reward": 0.0,
+  "fail_to_pass": {
+    "total": 9,
+    "passed": 0,
+    "failed": [
+      "tests/test_ev_add_optional_result_count_summary_callab.py::test_positional_replace_still_binds_and_chaining_summary_once",
+      "tests/test_ev_add_optional_result_count_summary_callab.py::test_replace_true_positional_replaces_previous_callback",
+      "tests/test_ev_add_optional_result_count_summary_callab.py::test_result_callback_return_value_unchanged_with_summary",
+      "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_called_after_main_callback",
+      "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_called_once_with_count_in_chain_mode",
+      "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_exception_propagates",
+      "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_for_non_chained_group",
+      "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_when_callback_raises",
+      "tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_only_keeps_default_chaining_with_previous_callback"
+    ]
+  },
+  "pass_to_pass": {
+    "total": 2434,
+    "failed": []
+  }
+}

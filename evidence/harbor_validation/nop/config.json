@@ -1,0 +1,18 @@
+{
+    "jobs_dir": "harbor_jobs/nop",
+    "n_concurrent_trials": 3,
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "datasets": [
+        {
+            "path": "harbor_output"
+        }
+    ]
+}

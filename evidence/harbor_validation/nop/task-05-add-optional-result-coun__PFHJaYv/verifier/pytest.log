@@ -1,0 +1,92 @@
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  8%]
+................................x....................................... [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 23%]
+.......................................................................F [ 26%]
+FFF.FFFFF............................................................... [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 34%]
+........................................................................ [ 37%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 61%]
+..............................................sssssssssssssssssssss..... [ 64%]
+.............ss......................................................... [ 67%]
+........................................................................ [ 69%]
+........................................................................ [ 72%]
+.................s...................................................... [ 75%]
+........................................................................ [ 78%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+.....................                                                    [100%]
+=================================== FAILURES ===================================
+______________ test_summary_called_once_with_count_in_chain_mode _______________
+tests/test_ev_add_optional_result_count_summary_callab.py:47: in test_summary_called_once_with_count_in_chain_mode
+    @cli.result_callback(summary=lambda n: calls.append(n))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+___________________ test_summary_called_after_main_callback ____________________
+tests/test_ev_add_optional_result_count_summary_callab.py:73: in test_summary_called_after_main_callback
+    @cli.result_callback(summary=lambda n: order.append(("summary", n)))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+________________ test_summary_not_called_for_non_chained_group _________________
+tests/test_ev_add_optional_result_count_summary_callab.py:95: in test_summary_not_called_for_non_chained_group
+    @cli.result_callback(summary=lambda n: calls.append(n))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+___________ test_result_callback_return_value_unchanged_with_summary ___________
+tests/test_ev_add_optional_result_count_summary_callab.py:117: in test_result_callback_return_value_unchanged_with_summary
+    @cli.result_callback(summary=lambda n: seen.append(n))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+_________________ test_summary_not_called_when_callback_raises _________________
+tests/test_ev_add_optional_result_count_summary_callab.py:157: in test_summary_not_called_when_callback_raises
+    @cli.result_callback(summary=lambda n: calls.append(n))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+______________________ test_summary_exception_propagates _______________________
+tests/test_ev_add_optional_result_count_summary_callab.py:179: in test_summary_exception_propagates
+    @cli.result_callback(summary=bad_summary)
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+________ test_positional_replace_still_binds_and_chaining_summary_once _________
+tests/test_ev_add_optional_result_count_summary_callab.py:205: in test_positional_replace_still_binds_and_chaining_summary_once
+    @cli.result_callback(False, summary=lambda n: calls.append(n))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+_______ test_summary_only_keeps_default_chaining_with_previous_callback ________
+tests/test_ev_add_optional_result_count_summary_callab.py:237: in test_summary_only_keeps_default_chaining_with_previous_callback
+    @cli.result_callback(summary=lambda n: calls.append(n))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+___________ test_replace_true_positional_replaces_previous_callback ____________
+tests/test_ev_add_optional_result_count_summary_callab.py:265: in test_replace_true_positional_replaces_previous_callback
+    @cli.result_callback(True, summary=lambda n: order.append(("summary", n)))
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Group.result_callback() got an unexpected keyword argument 'summary'
+=========================== short test summary info ============================
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_called_once_with_count_in_chain_mode
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_called_after_main_callback
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_for_non_chained_group
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_result_callback_return_value_unchanged_with_summary
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_not_called_when_callback_raises
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_exception_propagates
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_positional_replace_still_binds_and_chaining_summary_once
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_summary_only_keeps_default_chaining_with_previous_callback
+FAILED tests/test_ev_add_optional_result_count_summary_callab.py::test_replace_true_positional_replaces_previous_callback
+9 failed, 2435 passed, 24 skipped, 31000 deselected, 1 xfailed in 2.37s

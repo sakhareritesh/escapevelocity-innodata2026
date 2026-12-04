@@ -1,0 +1,30 @@
+    @click.option("--fruit", type=click.Choice(["apple", "banana"], allow_prefix=True))
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'allow_prefix'
+_______________________ test_parameter[Choice ParamType] _______________________
+tests/test_info_dict.py:215: in test_parameter
+    assert out == expect
+E   AssertionError: assert {'choices': (...me': 'choice'} == {'param_type'...': False, ...}
+E     
+E     Omitting 4 identical items, use -vv to show
+E     Right contains 1 more item:
+E     {'allow_prefix': False}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_allow_prefix_default_false_and_stored
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_unique_match_returns_choice
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_ambiguous_raises_with_matches_in_order
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_exact_match_wins_over_prefix
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_case_sensitivity
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_empty_string_fails
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_duplicate_original_counts_once
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_enum_members_use_str_for_display
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_info_dict_includes_allow_prefix
+FAILED tests/test_ev_allow_unique_prefix_matching_in_choice_c.py::test_choice_prefix_through_cli
+FAILED tests/test_info_dict.py::test_parameter[Choice ParamType] - AssertionE...
+11 failed, 2435 passed, 24 skipped, 31000 deselected, 1 xfailed in 2.49s
+
+EscapeVelocity grading
+  FAIL_TO_PASS (feature tests)   : 0/11 passed
+  PASS_TO_PASS (regression tests): 2433/2433 passed
+  reward = 0.0

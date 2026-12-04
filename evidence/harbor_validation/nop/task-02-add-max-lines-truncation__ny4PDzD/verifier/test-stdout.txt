@@ -1,0 +1,30 @@
+    with pytest.raises(TypeError, match="^max_lines must be an int or None$"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: 
+E   - echo_via_pager() got an unexpected keyword argument 'max_lines'
+E   + max_lines must be an int or None
+________________________ test_max_lines_none_unchanged _________________________
+tests/test_ev_add_max_lines_truncation_option_to_echo.py:137: in test_max_lines_none_unchanged
+    echo_via_pager(["a\n", "b\n", "c\n"], max_lines=None)
+E   TypeError: echo_via_pager() got an unexpected keyword argument 'max_lines'
+=========================== short test summary info ============================
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_truncates_generator
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_no_notice_when_within_limit
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_splits_multiline_chunk
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_trailing_partial_line_counts
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_exact_boundary_no_notice
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_str_elements_converted
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_str_elements_with_newlines
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_limits_generator_consumption
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_positive_raises_value_error[0]
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_non_positive_raises_value_error[-1]
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_wrong_type_raises_type_error[2.0]
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_wrong_type_raises_type_error[True]
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_wrong_type_raises_type_error[3]
+FAILED tests/test_ev_add_max_lines_truncation_option_to_echo.py::test_max_lines_none_unchanged
+14 failed, 2434 passed, 24 skipped, 31000 deselected, 1 xfailed in 2.51s
+
+EscapeVelocity grading
+  FAIL_TO_PASS (feature tests)   : 0/14 passed
+  PASS_TO_PASS (regression tests): 2434/2434 passed
+  reward = 0.0

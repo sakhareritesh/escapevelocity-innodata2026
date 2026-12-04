@@ -1,0 +1,13 @@
+{
+    "task": {
+        "path": "harbor_output/task-02-add-max-lines-truncation-option-to-echo",
+        "source": "harbor_output"
+    },
+    "trial_name": "task-02-add-max-lines-truncation__Tm2gBBP",
+    "trials_dir": "harbor_jobs/oracle/2026-12-04__16-21-28",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "35f91f02-9303-46ba-8c9a-a03db8f27303"
+}

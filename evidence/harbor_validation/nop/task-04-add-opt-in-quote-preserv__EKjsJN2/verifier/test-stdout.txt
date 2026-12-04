@@ -1,0 +1,30 @@
+E   TypeError: split_arg_string() got an unexpected keyword argument 'keep_quotes'
+_______________ test_keep_quotes_incomplete_input_does_not_raise _______________
+tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py:56: in test_keep_quotes_incomplete_input_does_not_raise
+    assert split_arg_string("example 'my file", keep_quotes=True) == [
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: split_arg_string() got an unexpected keyword argument 'keep_quotes'
+___________ test_keep_quotes_empty_and_whitespace_return_empty_list ____________
+tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py:73: in test_keep_quotes_empty_and_whitespace_return_empty_list
+    assert split_arg_string("", keep_quotes=True) == []
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: split_arg_string() got an unexpected keyword argument 'keep_quotes'
+_____________ test_keep_quotes_round_trip_reproduces_default_split _____________
+tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py:92: in test_keep_quotes_round_trip_reproduces_default_split
+    kept = split_arg_string(s, keep_quotes=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: split_arg_string() got an unexpected keyword argument 'keep_quotes'
+=========================== short test summary info ============================
+FAILED tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_is_keyword_only_with_false_default
+FAILED tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_preserves_single_and_double_quotes
+FAILED tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_preserves_backslash_escapes
+FAILED tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_mixed_segments_are_raw_substring
+FAILED tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_incomplete_input_does_not_raise
+FAILED tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_empty_and_whitespace_return_empty_list
+FAILED tests/test_ev_add_opt_in_quote_preserving_mode_to_spli.py::test_keep_quotes_round_trip_reproduces_default_split
+7 failed, 2435 passed, 24 skipped, 31000 deselected, 1 xfailed in 2.37s
+
+EscapeVelocity grading
+  FAIL_TO_PASS (feature tests)   : 0/7 passed
+  PASS_TO_PASS (regression tests): 2434/2434 passed
+  reward = 0.0

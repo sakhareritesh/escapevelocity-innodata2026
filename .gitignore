@@ -32,6 +32,7 @@ docker-compose.override.yml
 
 # Logs
 *.log
+!evidence/harbor_validation/**/*.log
 
 # External review and test output
 improvement1.md
